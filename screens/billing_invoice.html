@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LexDocx - Billing &amp; Invoice Command</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-on-surface": "#f2f0f3",
+                        "error-container": "#ffdad6",
+                        "on-tertiary-container": "#bd8a12",
+                        "on-secondary": "#ffffff",
+                        "inverse-surface": "#303033",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e4e2e5",
+                        "inverse-primary": "#b6c6ef",
+                        "on-secondary-fixed-variant": "#3c475a",
+                        "on-primary": "#ffffff",
+                        "tertiary-container": "#3b2800",
+                        "tertiary-fixed": "#ffdea6",
+                        "surface-container-low": "#f5f3f6",
+                        "on-primary-fixed": "#081b3a",
+                        "on-secondary-container": "#586377",
+                        "outline": "#75777f",
+                        "outline-variant": "#c5c6cf",
+                        "secondary": "#545f72",
+                        "on-secondary-fixed": "#111c2c",
+                        "secondary-fixed-dim": "#bcc7dd",
+                        "surface-tint": "#4e5e81",
+                        "secondary-container": "#d5e0f7",
+                        "background": "#fbf8fc",
+                        "on-error": "#ffffff",
+                        "on-surface-variant": "#44474e",
+                        "secondary-fixed": "#d8e3fa",
+                        "surface-container-high": "#e9e7eb",
+                        "on-primary-fixed-variant": "#364768",
+                        "surface-variant": "#e4e2e5",
+                        "on-tertiary-fixed-variant": "#5d4200",
+                        "surface-dim": "#dbd9dc",
+                        "primary-container": "#1a2b4b",
+                        "tertiary-fixed-dim": "#f7bd48",
+                        "on-primary-container": "#8293b8",
+                        "primary": "#031635",
+                        "error": "#ba1a1a",
+                        "surface-bright": "#fbf8fc",
+                        "on-surface": "#1b1b1e",
+                        "primary-fixed-dim": "#b6c6ef",
+                        "tertiary": "#211500",
+                        "on-tertiary-fixed": "#271900",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#efedf0",
+                        "surface": "#fbf8fc",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed": "#d8e2ff",
+                        "on-background": "#1b1b1e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "sm": "16px",
+                        "xl": "64px",
+                        "md": "24px",
+                        "lg": "40px",
+                        "gutter": "24px",
+                        "margin": "32px",
+                        "base": "4px",
+                        "xs": "8px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-xl": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; background-color: #F7FAFC; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .invoice-preview-container {
+            background-image: radial-gradient(#d1d5db 0.5px, transparent 0.5px);
+            background-size: 10px 10px;
+        }
+        .zebra-table tr:nth-child(even) { background-color: #F7FAFC; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="text-on-background bg-background">
+<!-- Persistent Sidebar -->
+<aside class="w-[280px] h-screen fixed left-0 top-0 flex flex-col justify-between py-md px-xs bg-surface border-r border-outline-variant z-50">
+<div>
+<div class="px-sm mb-lg">
+<h1 class="font-headline-lg text-headline-lg font-bold text-primary">LexDocx</h1>
+<p class="font-label-md text-label-md text-on-surface-variant">Legal Enterprise</p>
+</div>
+<nav class="space-y-base">
+<a class="flex items-center gap-sm px-sm py-xs rounded text-secondary hover:text-primary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-body-md text-body-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded text-secondary hover:text-primary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">work</span>
+<span class="font-body-md text-body-md">Cases</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded text-primary font-bold border-r-4 border-primary bg-surface-container-low" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span class="font-body-md text-body-md">Billing</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded text-secondary hover:text-primary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">psychology</span>
+<span class="font-body-md text-body-md">AI Hub</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded text-secondary hover:text-primary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">calendar_today</span>
+<span class="font-body-md text-body-md">Calendar</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded text-secondary hover:text-primary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">video_chat</span>
+<span class="font-body-md text-body-md">Meeting Room</span>
+</a>
+</nav>
+</div>
+<div>
+<a class="flex items-center gap-sm px-sm py-xs rounded text-secondary hover:text-primary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-body-md text-body-md">Profile Settings</span>
+</a>
+</div>
+</aside>
+<!-- Top Utility Header -->
+<header class="fixed top-0 left-[280px] right-0 h-16 flex justify-between items-center px-gutter w-full bg-surface border-b border-outline-variant shadow-sm z-40">
+<div class="flex items-center gap-md">
+<h2 class="font-headline-md text-headline-md font-bold text-primary">Billing &amp; Invoice Command</h2>
+<nav class="hidden md:flex gap-md ml-lg">
+<a class="font-label-md text-label-md text-primary border-b-2 border-primary pb-1" href="#">Documents</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Participants</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Timeline</a>
+</nav>
+</div>
+<div class="flex items-center gap-md">
+<div class="relative">
+<span class="absolute inset-y-0 left-0 flex items-center pl-3 text-outline">
+<span class="material-symbols-outlined text-[20px]">search</span>
+</span>
+<input class="pl-10 pr-4 py-xs bg-surface border border-outline-variant rounded-lg text-sm focus:ring-2 focus:ring-primary-container outline-none transition-all w-64" placeholder="Search invoices..." type="text"/>
+</div>
+<button class="bg-primary text-on-primary px-sm py-xs rounded font-label-md text-label-md flex items-center gap-xs hover:opacity-90 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined text-[18px]">timer</span>
+                Start Timer
+            </button>
+<span class="material-symbols-outlined text-secondary hover:text-primary cursor-pointer">notifications</span>
+<img alt="User Profile" class="w-8 h-8 rounded-full border border-outline-variant" data-alt="A professional headshot of a senior legal executive wearing a tailored charcoal suit and a crisp white shirt. The background is a soft-focus corporate office with warm lighting and architectural glass, conveying authority, experience, and a high-end light-mode aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuARyE1F9zsoDUgFWV7Bd22ukzteHk52CWo-XUdhipE5YYi5EzsoE2W91xktC3VpAiV5P0KYzmA3-9iVJTA4JDCT2yDpYQ0bY4E2Qz16BL-UHKzaaxeakAjwgrt4fu6bKscTYn-7k4RcPsWBvJXczWmaKDSe8JPtyY44xdM4xswHXp9H4pRKMSIsZkVaE9F_-B3IOS2F0HGqxLzE_FJnHmWzu_rd_ujENjz0zzf2gHwpAnP_GlqgVElDB1vxphjJFFCyMA5jZqwWc5tq"/>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="ml-[280px] pt-16 p-gutter min-h-screen">
+<!-- Financial Metrics Grid -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-md mb-gutter">
+<div class="bg-surface border border-outline-variant p-md rounded-lg">
+<div class="flex justify-between items-start mb-xs">
+<span class="text-on-secondary-container font-label-md text-label-md">Unbilled Time</span>
+<span class="material-symbols-outlined text-on-primary-container">pending_actions</span>
+</div>
+<div class="font-headline-xl text-headline-xl text-primary">$42,850.00</div>
+<div class="text-on-tertiary-fixed-variant text-[12px] flex items-center gap-xs mt-xs">
+<span class="material-symbols-outlined text-[14px]">trending_up</span>
+                    +12% from last month
+                </div>
+</div>
+<div class="bg-surface border border-outline-variant p-md rounded-lg">
+<div class="flex justify-between items-start mb-xs">
+<span class="text-on-secondary-container font-label-md text-label-md">Draft Invoices</span>
+<span class="material-symbols-outlined text-on-primary-container">description</span>
+</div>
+<div class="font-headline-xl text-headline-xl text-primary">14</div>
+<div class="text-secondary text-[12px] mt-xs">Awaiting review and approval</div>
+</div>
+<div class="bg-surface border border-outline-variant p-md rounded-lg">
+<div class="flex justify-between items-start mb-xs">
+<span class="text-on-secondary-container font-label-md text-label-md">Outstanding Receivables</span>
+<span class="material-symbols-outlined text-error">warning</span>
+</div>
+<div class="font-headline-xl text-headline-xl text-primary">$18,200.00</div>
+<div class="text-error text-[12px] mt-xs font-semibold">4 Overdue accounts</div>
+</div>
+<div class="bg-surface border border-outline-variant p-md rounded-lg">
+<div class="flex justify-between items-start mb-xs">
+<span class="text-on-secondary-container font-label-md text-label-md">Trust Ledger Balance</span>
+<span class="material-symbols-outlined text-on-tertiary-container">account_balance</span>
+</div>
+<div class="font-headline-xl text-headline-xl text-primary">$150,000.00</div>
+<div class="text-secondary text-[12px] mt-xs">Secured retainer funds</div>
+</div>
+</div>
+<!-- Automated Time-Log Table -->
+<div class="bg-surface border border-outline-variant rounded-lg mb-gutter overflow-hidden shadow-sm">
+<div class="px-md py-sm border-b border-outline-variant flex justify-between items-center">
+<h3 class="font-headline-md text-headline-md text-primary">Automated Time-Log</h3>
+<div class="flex gap-sm">
+<button class="text-secondary border border-outline-variant px-sm py-xs rounded font-label-md text-label-md hover:bg-surface-container-low transition-all">Export CSV</button>
+<button class="bg-primary text-on-primary px-sm py-xs rounded font-label-md text-label-md flex items-center gap-xs hover:opacity-90 transition-all">
+<span class="material-symbols-outlined text-[18px]">add</span>
+                        Generate Invoice
+                    </button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full zebra-table border-collapse text-left">
+<thead>
+<tr class="bg-surface-container text-on-secondary-container font-label-md text-label-md border-b border-outline-variant">
+<th class="py-sm px-md">DATE</th>
+<th class="py-sm px-md">CODE</th>
+<th class="py-sm px-md">DESCRIPTION</th>
+<th class="py-sm px-md text-right">HOURS</th>
+<th class="py-sm px-md text-right">ACTION</th>
+</tr>
+</thead>
+<tbody class="font-body-sm text-body-sm text-on-surface">
+<tr class="hover:bg-secondary-fixed cursor-pointer transition-colors group">
+<td class="py-sm px-md">Oct 24, 2023</td>
+<td class="py-sm px-md font-mono text-[12px]">L110</td>
+<td class="py-sm px-md outline-none focus:bg-white" contenteditable="true">Initial Case Strategy &amp; Review of Discovery Documents</td>
+<td class="py-sm px-md text-right font-semibold" contenteditable="true">2.50</td>
+<td class="py-sm px-md text-right">
+<span class="material-symbols-outlined text-outline group-hover:text-primary">edit_note</span>
+</td>
+</tr>
+<tr class="hover:bg-secondary-fixed cursor-pointer transition-colors group">
+<td class="py-sm px-md">Oct 24, 2023</td>
+<td class="py-sm px-md font-mono text-[12px]">L120</td>
+<td class="py-sm px-md outline-none focus:bg-white" contenteditable="true">Teleconference with opposing counsel regarding settlement offer</td>
+<td class="py-sm px-md text-right font-semibold" contenteditable="true">0.75</td>
+<td class="py-sm px-md text-right">
+<span class="material-symbols-outlined text-outline group-hover:text-primary">edit_note</span>
+</td>
+</tr>
+<tr class="hover:bg-secondary-fixed cursor-pointer transition-colors group">
+<td class="py-sm px-md">Oct 25, 2023</td>
+<td class="py-sm px-md font-mono text-[12px]">L240</td>
+<td class="py-sm px-md outline-none focus:bg-white" contenteditable="true">Drafting and filing of Preliminary Objection Motion</td>
+<td class="py-sm px-md text-right font-semibold" contenteditable="true">4.20</td>
+<td class="py-sm px-md text-right">
+<span class="material-symbols-outlined text-outline group-hover:text-primary">edit_note</span>
+</td>
+</tr>
+<tr class="hover:bg-secondary-fixed cursor-pointer transition-colors group">
+<td class="py-sm px-md">Oct 25, 2023</td>
+<td class="py-sm px-md font-mono text-[12px]">L190</td>
+<td class="py-sm px-md outline-none focus:bg-white" contenteditable="true">Internal team coordination meeting on witness list</td>
+<td class="py-sm px-md text-right font-semibold" contenteditable="true">1.10</td>
+<td class="py-sm px-md text-right">
+<span class="material-symbols-outlined text-outline group-hover:text-primary">edit_note</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Split-Pane Invoice Builder -->
+<div class="flex gap-md h-[700px]">
+<!-- Left Side: Itemized List Builder -->
+<div class="flex-1 bg-surface border border-outline-variant rounded-lg flex flex-col shadow-sm">
+<div class="p-md border-b border-outline-variant flex justify-between items-center">
+<h3 class="font-headline-md text-headline-md text-primary">Invoice Builder</h3>
+<div class="flex gap-xs">
+<span class="px-xs py-[2px] bg-secondary-container text-on-secondary-container rounded text-[10px] font-bold uppercase">Draft #4208</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-md space-y-md no-scrollbar">
+<div class="grid grid-cols-2 gap-md">
+<div>
+<label class="font-label-md text-label-md text-on-surface-variant block mb-base">Client Name</label>
+<input class="w-full border border-outline-variant p-sm rounded focus:ring-primary-container outline-none font-body-sm text-body-sm" type="text" value="Global Tech Solutions Inc."/>
+</div>
+<div>
+<label class="font-label-md text-label-md text-on-surface-variant block mb-base">Matter Reference</label>
+<input class="w-full border border-outline-variant p-sm rounded focus:ring-primary-container outline-none font-body-sm text-body-sm" type="text" value="GTS-2023-DISP-04"/>
+</div>
+</div>
+<div>
+<div class="flex justify-between items-center mb-xs">
+<label class="font-label-md text-label-md text-on-surface-variant">Line Items</label>
+<button class="text-primary font-label-md text-label-md flex items-center gap-xs hover:underline"><span class="material-symbols-outlined text-[16px]">add_circle</span> Add Item</button>
+</div>
+<div class="space-y-xs">
+<div class="flex gap-xs items-center p-xs border border-outline-variant rounded bg-surface-container-lowest">
+<div class="flex-1">
+<div class="font-body-sm text-body-sm font-bold">L110: Strategic Consultation</div>
+<div class="text-[12px] text-on-surface-variant">2.50 hrs @ $450/hr</div>
+</div>
+<div class="font-bold text-primary">$1,125.00</div>
+<button class="text-error opacity-50 hover:opacity-100 transition-opacity"><span class="material-symbols-outlined">delete</span></button>
+</div>
+<div class="flex gap-xs items-center p-xs border border-outline-variant rounded bg-surface-container-lowest">
+<div class="flex-1">
+<div class="font-body-sm text-body-sm font-bold">L240: Motion Drafting</div>
+<div class="text-[12px] text-on-surface-variant">4.20 hrs @ $450/hr</div>
+</div>
+<div class="font-bold text-primary">$1,890.00</div>
+<button class="text-error opacity-50 hover:opacity-100 transition-opacity"><span class="material-symbols-outlined">delete</span></button>
+</div>
+<div class="flex gap-xs items-center p-xs border border-outline-variant rounded bg-surface-container-lowest">
+<div class="flex-1">
+<div class="font-body-sm text-body-sm font-bold">Administrative Filing Fee</div>
+<div class="text-[12px] text-on-surface-variant">Flat rate disbursement</div>
+</div>
+<div class="font-bold text-primary">$85.00</div>
+<button class="text-error opacity-50 hover:opacity-100 transition-opacity"><span class="material-symbols-outlined">delete</span></button>
+</div>
+</div>
+</div>
+<div class="pt-md border-t border-outline-variant space-y-xs">
+<div class="flex justify-between text-body-sm">
+<span class="text-on-surface-variant">Subtotal</span>
+<span>$3,100.00</span>
+</div>
+<div class="flex justify-between text-body-sm">
+<span class="text-on-surface-variant">Tax (5%)</span>
+<span>$155.00</span>
+</div>
+<div class="flex justify-between font-headline-md text-headline-md text-primary pt-xs border-t border-outline-variant">
+<span>TOTAL DUE</span>
+<span>$3,255.00</span>
+</div>
+</div>
+</div>
+<div class="p-md border-t border-outline-variant bg-surface-container-low flex justify-end gap-sm">
+<button class="text-secondary font-label-md text-label-md hover:underline">Save Draft</button>
+<button class="bg-primary text-on-primary px-lg py-xs rounded font-label-md text-label-md hover:opacity-90 shadow-lg active:scale-95 transition-all" id="approveBtn">Approve &amp; Email Client</button>
+</div>
+</div>
+<!-- Right Side: PDF Preview -->
+<div class="flex-1 bg-surface border border-outline-variant rounded-lg flex flex-col shadow-sm overflow-hidden">
+<div class="p-md border-b border-outline-variant flex justify-between items-center bg-white">
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-on-surface-variant">visibility</span>
+<h3 class="font-headline-md text-headline-md text-primary">Professional PDF Preview</h3>
+</div>
+<div class="flex gap-sm">
+<button class="text-on-surface-variant hover:text-primary"><span class="material-symbols-outlined">download</span></button>
+<button class="text-on-surface-variant hover:text-primary"><span class="material-symbols-outlined">print</span></button>
+<button class="text-on-surface-variant hover:text-primary"><span class="material-symbols-outlined">zoom_in</span></button>
+</div>
+</div>
+<div class="flex-1 p-lg bg-surface-container-high overflow-y-auto invoice-preview-container flex justify-center">
+<!-- PDF Paper Look -->
+<div class="w-[595px] min-h-[842px] bg-white shadow-xl p-xl flex flex-col">
+<div class="flex justify-between items-start mb-lg">
+<div>
+<h4 class="font-headline-lg text-headline-lg font-bold text-primary">LexDocx Legal</h4>
+<p class="text-[10px] text-on-surface-variant leading-tight">1200 Avenue of the Americas<br/>Suite 400<br/>New York, NY 10036</p>
+</div>
+<div class="text-right">
+<h1 class="font-display-lg text-[36px] font-bold text-outline-variant tracking-tighter mb-base">INVOICE</h1>
+<p class="text-sm font-bold">#INV-2023-4208</p>
+<p class="text-xs text-on-surface-variant">Issued: Oct 26, 2023</p>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-xl mb-xl">
+<div>
+<p class="text-[10px] uppercase font-bold text-on-surface-variant mb-xs">Billed To</p>
+<p class="text-sm font-bold">Global Tech Solutions Inc.</p>
+<p class="text-[10px] text-on-surface-variant">Attn: Legal Department<br/>500 Silicon Valley Way<br/>Palo Alto, CA 94301</p>
+</div>
+<div>
+<p class="text-[10px] uppercase font-bold text-on-surface-variant mb-xs">Payment Terms</p>
+<p class="text-sm">Due within 30 days of receipt</p>
+<p class="text-xs text-on-surface-variant">Methods: ACH, Wire Transfer, Trust Fund Draw</p>
+</div>
+</div>
+<div class="flex-1">
+<table class="w-full text-left text-sm border-collapse">
+<thead>
+<tr class="border-b-2 border-primary">
+<th class="py-xs font-bold">Description</th>
+<th class="py-xs font-bold text-right">Qty/Hrs</th>
+<th class="py-xs font-bold text-right">Rate</th>
+<th class="py-xs font-bold text-right">Amount</th>
+</tr>
+</thead>
+<tbody>
+<tr class="border-b border-outline-variant">
+<td class="py-sm">L110: Strategic Consultation - Case Strategy Document Review</td>
+<td class="py-sm text-right">2.50</td>
+<td class="py-sm text-right">$450.00</td>
+<td class="py-sm text-right">$1,125.00</td>
+</tr>
+<tr class="border-b border-outline-variant">
+<td class="py-sm">L240: Motion Drafting - Preliminary Objection Motion Filing</td>
+<td class="py-sm text-right">4.20</td>
+<td class="py-sm text-right">$450.00</td>
+<td class="py-sm text-right">$1,890.00</td>
+</tr>
+<tr class="border-b border-outline-variant">
+<td class="py-sm">Administrative Filing Fee - Case #GTS-2023-DISP-04</td>
+<td class="py-sm text-right">1.00</td>
+<td class="py-sm text-right">$85.00</td>
+<td class="py-sm text-right">$85.00</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="mt-lg pt-lg flex justify-end">
+<div class="w-48 space-y-xs">
+<div class="flex justify-between text-xs">
+<span>Subtotal</span>
+<span>$3,100.00</span>
+</div>
+<div class="flex justify-between text-xs">
+<span>Tax (5%)</span>
+<span>$155.00</span>
+</div>
+<div class="flex justify-between font-bold text-lg pt-sm border-t-2 border-primary">
+<span>Total Due</span>
+<span>$3,255.00</span>
+</div>
+</div>
+</div>
+<div class="mt-xl text-[9px] text-on-surface-variant leading-tight border-t border-outline-variant pt-md">
+<p>Thank you for your business. Please include invoice number with your payment. Late payments are subject to a 1.5% monthly interest charge.</p>
+<p class="mt-xs">Professional legal services provided by LexDocx Enterprise Partners LLP.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Success Modal Overlay (Hidden by Default) -->
+<div class="fixed inset-0 bg-primary/40 backdrop-blur-sm z-[100] flex items-center justify-center hidden" id="successOverlay">
+<div class="bg-surface p-xl rounded-xl shadow-2xl max-w-md w-full text-center border border-outline-variant">
+<div class="w-16 h-16 bg-on-tertiary-container rounded-full flex items-center justify-center mx-auto mb-md">
+<span class="material-symbols-outlined text-white text-[32px]">check_circle</span>
+</div>
+<h2 class="font-headline-lg text-headline-lg text-primary mb-sm">Invoice Approved &amp; Dispatched</h2>
+<p class="text-body-md text-on-surface-variant mb-lg">Invoice #INV-2023-4208 has been securely emailed to Global Tech Solutions Inc. and archived in the case records.</p>
+<div class="flex flex-col gap-xs">
+<button class="bg-primary text-on-primary py-xs px-md rounded font-label-md text-label-md hover:opacity-90 transition-all" id="closeModal">Back to Dashboard</button>
+<button class="text-on-surface-variant font-label-md text-label-md hover:underline">View Sent Log</button>
+</div>
+</div>
+</div>
+<script>
+        // Micro-interactions and Modal Logic
+        const approveBtn = document.getElementById('approveBtn');
+        const successOverlay = document.getElementById('successOverlay');
+        const closeModal = document.getElementById('closeModal');
+
+        approveBtn.addEventListener('click', () => {
+            // Animation for button
+            approveBtn.innerText = 'Sending...';
+            approveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            setTimeout(() => {
+                successOverlay.classList.remove('hidden');
+                approveBtn.innerText = 'Approve & Email Client';
+                approveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }, 1200);
+        });
+
+        closeModal.addEventListener('click', () => {
+            successOverlay.classList.add('hidden');
+        });
+
+        // Hover effect for table rows
+        document.querySelectorAll('tbody tr').forEach(row => {
+            row.addEventListener('mouseenter', () => {
+                row.style.transform = 'translateX(4px)';
+                row.style.transition = 'transform 0.2s ease-out';
+            });
+            row.addEventListener('mouseleave', () => {
+                row.style.transform = 'translateX(0)';
+            });
+        });
+    </script>
+</body></html>

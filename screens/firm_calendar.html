@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LexDocx | Firm Calendar Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        body { font-family: 'Inter', sans-serif; background-color: #F7FAFC; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+        .calendar-day { min-height: 120px; transition: background-color 0.2s ease; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-on-surface": "#f2f0f3",
+                        "error-container": "#ffdad6",
+                        "on-tertiary-container": "#bd8a12",
+                        "on-secondary": "#ffffff",
+                        "inverse-surface": "#303033",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e4e2e5",
+                        "inverse-primary": "#b6c6ef",
+                        "on-secondary-fixed-variant": "#3c475a",
+                        "on-primary": "#ffffff",
+                        "tertiary-container": "#3b2800",
+                        "tertiary-fixed": "#ffdea6",
+                        "surface-container-low": "#f5f3f6",
+                        "on-primary-fixed": "#081b3a",
+                        "on-secondary-container": "#586377",
+                        "outline": "#75777f",
+                        "outline-variant": "#c5c6cf",
+                        "secondary": "#545f72",
+                        "on-secondary-fixed": "#111c2c",
+                        "secondary-fixed-dim": "#bcc7dd",
+                        "surface-tint": "#4e5e81",
+                        "secondary-container": "#d5e0f7",
+                        "background": "#fbf8fc",
+                        "on-error": "#ffffff",
+                        "on-surface-variant": "#44474e",
+                        "secondary-fixed": "#d8e3fa",
+                        "surface-container-high": "#e9e7eb",
+                        "on-primary-fixed-variant": "#364768",
+                        "surface-variant": "#e4e2e5",
+                        "on-tertiary-fixed-variant": "#5d4200",
+                        "surface-dim": "#dbd9dc",
+                        "primary-container": "#1a2b4b",
+                        "tertiary-fixed-dim": "#f7bd48",
+                        "on-primary-container": "#8293b8",
+                        "primary": "#031635",
+                        "error": "#ba1a1a",
+                        "surface-bright": "#fbf8fc",
+                        "on-surface": "#1b1b1e",
+                        "primary-fixed-dim": "#b6c6ef",
+                        "tertiary": "#211500",
+                        "on-tertiary-fixed": "#271900",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#efedf0",
+                        "surface": "#fbf8fc",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed": "#d8e2ff",
+                        "on-background": "#1b1b1e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "sm": "16px",
+                        "xl": "64px",
+                        "md": "24px",
+                        "lg": "40px",
+                        "gutter": "24px",
+                        "margin": "32px",
+                        "base": "4px",
+                        "xs": "8px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-xl": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "headline-xl": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "headline-lg": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}]
+                    }
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background text-on-surface">
+<!-- SIDEBAR -->
+<aside class="w-[280px] h-screen fixed left-0 top-0 bg-surface border-r border-outline-variant flex flex-col justify-between py-md px-xs">
+<div>
+<div class="px-sm mb-lg">
+<h1 class="font-headline-lg text-headline-lg font-bold text-primary">LexDocx</h1>
+<p class="font-label-md text-label-md text-secondary tracking-wider">LEGAL ENTERPRISE</p>
+</div>
+<nav class="space-y-base">
+<a class="flex items-center gap-sm px-sm py-xs rounded hover:bg-surface-container-low text-secondary font-body-md transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">dashboard</span> Dashboard
+                </a>
+<a class="flex items-center gap-sm px-sm py-xs rounded hover:bg-surface-container-low text-secondary font-body-md transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">work</span> Cases
+                </a>
+<a class="flex items-center gap-sm px-sm py-xs rounded hover:bg-surface-container-low text-secondary font-body-md transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">payments</span> Billing
+                </a>
+<a class="flex items-center gap-sm px-sm py-xs rounded hover:bg-surface-container-low text-secondary font-body-md transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">psychology</span> AI Hub
+                </a>
+<a class="flex items-center gap-sm px-sm py-xs rounded font-body-md text-primary font-bold border-r-4 border-primary bg-surface-container-low" href="#">
+<span class="material-symbols-outlined">calendar_today</span> Calendar
+                </a>
+<a class="flex items-center gap-sm px-sm py-xs rounded hover:bg-surface-container-low text-secondary font-body-md transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">video_chat</span> Meeting Room
+                </a>
+</nav>
+</div>
+<div class="px-sm border-t border-outline-variant pt-md">
+<button class="flex items-center gap-sm w-full px-sm py-xs rounded hover:bg-surface-container-low text-secondary font-body-md transition-colors">
+<span class="material-symbols-outlined">person</span> Profile Settings
+            </button>
+</div>
+</aside>
+<!-- TOP HEADER -->
+<header class="fixed top-0 left-[280px] right-0 h-16 bg-surface border-b border-outline-variant z-50 flex justify-between items-center px-gutter">
+<div class="flex items-center gap-md">
+<h2 class="font-headline-md text-headline-md font-bold text-primary">Firm Calendar</h2>
+<div class="flex gap-sm ml-lg">
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary pb-1" href="#">Documents</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary pb-1" href="#">Participants</a>
+<a class="font-label-md text-label-md text-primary border-b-2 border-primary pb-1 font-bold" href="#">Timeline</a>
+</div>
+</div>
+<div class="flex items-center gap-md">
+<div class="relative group">
+<input class="pl-xl pr-sm py-xs bg-surface-container-low border border-outline-variant rounded-lg text-body-sm focus:outline-none focus:border-primary transition-all w-64" placeholder="Search events..." type="text"/>
+<span class="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+</div>
+<button class="bg-primary text-on-primary font-label-md text-label-md px-md py-xs rounded hover:opacity-90 transition-opacity">
+                Start Timer
+            </button>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary transition-colors">notifications</span>
+<img alt="User Profile" class="w-8 h-8 rounded-full border border-outline-variant object-cover" data-alt="A professional headshot of a senior legal partner in a tailored navy blue suit, set against a blurred background of a modern law office with floor-to-ceiling windows and warm ambient lighting. The atmosphere is sophisticated and authoritative, reflecting the elite corporate branding of the firm." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDY9n7thBj_3bt_hAYXj2ep3kPrvnHmbS3MzCWTqaxayn3Ohlya1lBRu6bWk3XVJb3ZjfIMn39EB7yIdHEHVOOlrRWrkEgjgs-gPntHZs7bHnpGK86mjrnijUmsotrx5Z1fEHnsMxP1axyR_datl4vJKftIYb2XizH4hKtbTeQcNlgIcLB7-3QNhTOZ8fWR3enlt1jMrBkiPdL0PIjMRxx3msuqRQ6yujHDwIcN3Qh6q9pe6OtZmiu9CAmrSwALnHu5cZpLzsR4CTJ7"/>
+</div>
+</header>
+<!-- MAIN CONTENT AREA -->
+<main class="ml-[280px] pt-16 min-h-screen flex">
+<!-- CALENDAR CANVAS -->
+<section class="flex-1 p-gutter max-w-[1200px]">
+<!-- Calendar Controls -->
+<div class="flex justify-between items-center mb-md">
+<div class="flex items-center gap-sm">
+<button class="p-xs hover:bg-surface-container-high rounded transition-colors"><span class="material-symbols-outlined">chevron_left</span></button>
+<h3 class="font-headline-lg text-headline-lg text-primary">October 2024</h3>
+<button class="p-xs hover:bg-surface-container-high rounded transition-colors"><span class="material-symbols-outlined">chevron_right</span></button>
+<button class="ml-sm font-label-md text-label-md px-sm py-1 border border-outline-variant rounded hover:bg-surface-container-low">Today</button>
+</div>
+<div class="flex bg-surface-container border border-outline-variant rounded-lg p-base">
+<button class="px-md py-1 text-label-md font-label-md bg-surface text-primary shadow-sm rounded">Month</button>
+<button class="px-md py-1 text-label-md font-label-md text-on-surface-variant hover:text-primary">Week</button>
+<button class="px-md py-1 text-label-md font-label-md text-on-surface-variant hover:text-primary">Day</button>
+</div>
+</div>
+<!-- Calendar Grid -->
+<div class="bg-surface border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+<div class="calendar-grid border-b border-outline-variant bg-surface-container-low">
+<div class="py-xs text-center font-label-md text-label-md text-on-surface-variant">SUN</div>
+<div class="py-xs text-center font-label-md text-label-md text-on-surface-variant">MON</div>
+<div class="py-xs text-center font-label-md text-label-md text-on-surface-variant">TUE</div>
+<div class="py-xs text-center font-label-md text-label-md text-on-surface-variant">WED</div>
+<div class="py-xs text-center font-label-md text-label-md text-on-surface-variant">THU</div>
+<div class="py-xs text-center font-label-md text-label-md text-on-surface-variant">FRI</div>
+<div class="py-xs text-center font-label-md text-label-md text-on-surface-variant">SAT</div>
+</div>
+<div class="calendar-grid">
+<!-- Week 1 Placeholder -->
+<div class="calendar-day p-xs border-r border-b border-outline-variant bg-surface-container-lowest text-on-surface-variant opacity-50">29</div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant bg-surface-container-lowest text-on-surface-variant opacity-50">30</div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low relative">
+<span class="font-body-sm text-body-sm">1</span>
+<div class="mt-xs p-base bg-secondary-container text-on-secondary-container rounded text-[10px] font-bold border-l-2 border-secondary overflow-hidden text-ellipsis whitespace-nowrap">
+                            Discovery: Matter #4201
+                        </div>
+</div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low">
+<span class="font-body-sm text-body-sm">2</span>
+</div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low">
+<span class="font-body-sm text-body-sm">3</span>
+<div class="mt-xs p-base bg-error-container text-on-error-container rounded text-[10px] font-bold border-l-2 border-error overflow-hidden text-ellipsis whitespace-nowrap">
+                            Court Hearing: Superior
+                        </div>
+</div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low">
+<span class="font-body-sm text-body-sm">4</span>
+</div>
+<div class="calendar-day p-xs border-b border-outline-variant hover:bg-surface-container-low">
+<span class="font-body-sm text-body-sm">5</span>
+</div>
+<!-- Week 2 -->
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low"><span class="font-body-sm text-body-sm">6</span></div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low">
+<span class="font-body-sm text-body-sm">7</span>
+<div class="mt-xs p-base bg-tertiary-fixed text-on-tertiary-fixed-variant rounded text-[10px] font-bold border-l-2 border-tertiary overflow-hidden text-ellipsis whitespace-nowrap">
+                            Consult: J. Smith
+                        </div>
+</div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low"><span class="font-body-sm text-body-sm">8</span></div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low cursor-pointer" onclick="triggerInvite()">
+<span class="font-body-sm text-body-sm">9</span>
+<div class="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 bg-primary/5 transition-opacity">
+<span class="material-symbols-outlined text-primary">add_circle</span>
+</div>
+</div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant hover:bg-surface-container-low"><span class="font-body-sm text-body-sm">10</span></div>
+<div class="calendar-day p-xs border-r border-b border-outline-variant bg-primary-fixed/20">
+<span class="font-body-sm text-body-sm font-bold text-primary">11</span>
+<div class="mt-xs p-base bg-primary-container text-on-primary-container rounded text-[10px] font-bold border-l-2 border-primary overflow-hidden text-ellipsis whitespace-nowrap">
+                            Partner Meeting
+                        </div>
+</div>
+<div class="calendar-day p-xs border-b border-outline-variant hover:bg-surface-container-low"><span class="font-body-sm text-body-sm">12</span></div>
+</div>
+</div>
+</section>
+<!-- STICKY FILTER SIDEBAR -->
+<aside class="w-[320px] bg-surface-container-lowest border-l border-outline-variant p-md flex flex-col gap-lg h-[calc(100vh-64px)] sticky top-16 overflow-y-auto scrollbar-hide">
+<div>
+<h4 class="font-label-md text-label-md text-on-surface-variant mb-sm uppercase tracking-widest">Calendar View</h4>
+<div class="space-y-sm">
+<label class="flex items-center justify-between cursor-pointer group">
+<span class="font-body-md text-body-md text-primary">Global Firm View</span>
+<div class="relative inline-flex items-center">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-outline-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</div>
+</label>
+</div>
+</div>
+<div>
+<h4 class="font-label-md text-label-md text-on-surface-variant mb-sm uppercase tracking-widest">Individual Associates</h4>
+<div class="space-y-xs max-h-48 overflow-y-auto pr-xs">
+<label class="flex items-center gap-sm p-xs hover:bg-surface-container-low rounded cursor-pointer">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-primary w-4 h-4" type="checkbox"/>
+<div class="flex items-center gap-xs">
+<div class="w-2 h-2 rounded-full bg-primary"></div>
+<span class="font-body-sm text-body-sm">A. Henderson</span>
+</div>
+</label>
+<label class="flex items-center gap-sm p-xs hover:bg-surface-container-low rounded cursor-pointer">
+<input checked="" class="rounded border-outline-variant text-primary focus:ring-primary w-4 h-4" type="checkbox"/>
+<div class="flex items-center gap-xs">
+<div class="w-2 h-2 rounded-full bg-secondary"></div>
+<span class="font-body-sm text-body-sm">S. Montgomery</span>
+</div>
+</label>
+<label class="flex items-center gap-sm p-xs hover:bg-surface-container-low rounded cursor-pointer">
+<input class="rounded border-outline-variant text-primary focus:ring-primary w-4 h-4" type="checkbox"/>
+<div class="flex items-center gap-xs">
+<div class="w-2 h-2 rounded-full bg-tertiary-fixed-dim"></div>
+<span class="font-body-sm text-body-sm">R. Sterling</span>
+</div>
+</label>
+<label class="flex items-center gap-sm p-xs hover:bg-surface-container-low rounded cursor-pointer">
+<input class="rounded border-outline-variant text-primary focus:ring-primary w-4 h-4" type="checkbox"/>
+<div class="flex items-center gap-xs">
+<div class="w-2 h-2 rounded-full bg-error"></div>
+<span class="font-body-sm text-body-sm">D. Vane</span>
+</div>
+</label>
+</div>
+</div>
+<div>
+<h4 class="font-label-md text-label-md text-on-surface-variant mb-sm uppercase tracking-widest">Filter by Matter ID</h4>
+<div class="relative">
+<input class="w-full px-sm py-xs bg-surface border border-outline-variant rounded focus:ring-1 focus:ring-primary focus:outline-none font-body-sm text-body-sm" placeholder="e.g., #4201-99" type="text"/>
+<span class="material-symbols-outlined absolute right-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-sm">filter_alt</span>
+</div>
+</div>
+<div class="mt-auto p-md bg-primary-container rounded-xl border border-primary/20">
+<p class="font-label-md text-label-md text-on-primary-container mb-xs">QUICK ACTION</p>
+<button class="w-full bg-primary text-on-primary py-xs rounded font-label-md text-label-md hover:scale-[0.98] transition-transform flex items-center justify-center gap-xs">
+<span class="material-symbols-outlined text-sm">add</span> New Court Event
+                </button>
+</div>
+</aside>
+</main>
+<!-- ASYNCHRONOUS FEEDBACK OVERLAY -->
+<div class="fixed bottom-margin right-margin z-[100] transform translate-y-24 opacity-0 transition-all duration-500 ease-out" id="inviteOverlay">
+<div class="bg-primary-container text-on-primary-container p-md rounded-xl shadow-2xl flex items-center gap-md border border-on-primary-container/20">
+<div class="bg-primary p-xs rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined text-white" style="font-variation-settings: 'FILL' 1;">send</span>
+</div>
+<div>
+<h5 class="font-body-md text-body-md font-bold">Event Synchronized</h5>
+<p class="font-body-sm text-body-sm opacity-80">Asynchronous .ics Invite Sent to Admin, Associate, and Client.</p>
+</div>
+<button class="ml-sm hover:bg-on-primary-container/10 p-base rounded" onclick="dismissInvite()">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+</div>
+<script>
+        function triggerInvite() {
+            const overlay = document.getElementById('inviteOverlay');
+            overlay.classList.remove('translate-y-24', 'opacity-0');
+            overlay.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                dismissInvite();
+            }, 5000);
+        }
+
+        function dismissInvite() {
+            const overlay = document.getElementById('inviteOverlay');
+            overlay.classList.add('translate-y-24', 'opacity-0');
+            overlay.classList.remove('translate-y-0', 'opacity-100');
+        }
+
+        // Simulating interactive load for aesthetic
+        document.addEventListener('DOMContentLoaded', () => {
+            const days = document.querySelectorAll('.calendar-day');
+            days.forEach((day, index) => {
+                day.style.opacity = '0';
+                day.style.transform = 'translateY(10px)';
+                setTimeout(() => {
+                    day.style.transition = 'all 0.3s ease';
+                    day.style.opacity = '1';
+                    day.style.transform = 'translateY(0)';
+                }, index * 10);
+            });
+        });
+    </script>
+</body></html>

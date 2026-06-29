@@ -1,0 +1,300 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Client {
+  id      String @id @default(cuid())
+  name    String
+  email   String
+  phone   String
+  address String
+
+  cases          Case[]
+  calendarEvents CalendarEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Case {
+  id            String   @id @default(cuid())
+  caseNumber    String   @unique // "YYYY-XXXX" format
+  name          String
+  practiceArea  String
+  status        String   @default("Active")
+  billingMethod String   @default("Hourly ($350/hr)")
+  dateOpened    DateTime @default(now())
+  description   String?
+
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id])
+
+  teamAssignments CaseTeamAssignment[]
+  timeLogs        TimeLogEntry[]
+  files           CaseFile[]
+  invoices        Invoice[]
+  emails          Email[]
+  calendarEvents  CalendarEvent[]
+
+  visibility    String   @default("ADMIN_ONLY") // "ADMIN_ONLY", "ASSIGNED", "GLOBAL"
+  createdById   String?
+  createdBy     User?    @relation("CreatedCases", fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id                    String   @id @default(cuid())
+  stitchUserId          String?  @unique
+  email                 String   @unique
+  personalEmail         String?
+  firstName             String
+  lastName              String
+  corporateUsername     String   @unique
+  role                  String   @default("ASSOCIATE") // "ADMIN" or "ASSOCIATE"
+  title                 String?  // Firm role/title (e.g. "Senior Partner", "Associate", "Clerk")
+  practiceArea          String?
+  phone                 String?
+  avatar                String?
+  maxCaseLoad           Int      @default(5)
+  hashedPassword        String?
+  isTemporaryPassword   Boolean  @default(true)
+  passwordSetAt         DateTime?
+  passwordResetToken    String?  @unique
+  resetTokenExpires     DateTime?
+  isActive              Boolean  @default(true)
+  createdByAdminId      String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  teamAssignments       CaseTeamAssignment[]
+  calendarEvents        CalendarEvent[]
+  createdCases          Case[]                 @relation("CreatedCases")
+  createdEvents         CalendarEvent[]        @relation("CreatedEvents")
+  allocatedMatters      CaseTeamAssignment[]   @relation("AllocatedMatters")
+  allocatedEvents       EventAssociate[]       @relation("AllocatedEvents")
+  eventAllocations      EventAssociate[]       @relation("EventAllocations")
+  timeLogs              TimeLogEntry[]
+}
+
+model CaseTeamAssignment {
+  id String @id @default(cuid())
+
+  caseId        String
+  case          Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  associateId   String
+  associate     User      @relation(fields: [associateId], references: [id], onDelete: Cascade)
+  allocatedById String?
+  allocatedBy   User?     @relation("AllocatedMatters", fields: [allocatedById], references: [id])
+  allocatedAt   DateTime  @default(now())
+  revokedAt     DateTime?
+
+  assignedAt DateTime @default(now())
+
+  @@unique([caseId, associateId])
+}
+
+model TimeLogEntry {
+  id          String @id @default(cuid())
+  date        String
+  code        String
+  description String
+  hours       String
+  rate        Int    @default(450)
+
+  caseId String?
+  case   Case?   @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  associateId String?
+  associate   User?   @relation(fields: [associateId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CalendarEvent {
+  id            String   @id @default(cuid())
+  title         String
+  description   String?
+  eventType     String   // "court" | "discovery" | "consult" | "meeting" | "other" (for UI compatibility)
+  date          String   // YYYY-MM-DD
+  time          String?
+  location      String?
+
+  caseId        String?
+  case          Case?    @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  associateId   String?
+  associate     User?    @relation(fields: [associateId], references: [id], onDelete: SetNull)
+  clientId      String?
+  client        Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  googleEventId String?
+  additionalAssociates String?
+  additionalClients    String?
+  additionalEmails     String? // Comma-separated external emails
+  reminders     EventReminder[]
+
+  // Real Google Calendar Fields
+  startTime     DateTime?
+  endTime       DateTime?
+  attendees     String?
+  matterId      String?
+  syncStatus    String?
+
+  visibility    String   @default("ADMIN_ONLY") // "ADMIN_ONLY", "ASSIGNED", "GLOBAL"
+  visibilityLocked Boolean @default(false)
+  createdById   String?
+  createdBy     User?    @relation("CreatedEvents", fields: [createdById], references: [id])
+  assignedAssociates EventAssociate[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model EventAssociate {
+  id            String   @id @default(cuid())
+  eventId       String
+  event         CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  associateId   String
+  associate     User     @relation("AllocatedEvents", fields: [associateId], references: [id], onDelete: Cascade)
+  allocatedById String?
+  allocatedBy   User?    @relation("EventAllocations", fields: [allocatedById], references: [id])
+  allocatedAt   DateTime @default(now())
+
+  @@unique([eventId, associateId])
+}
+
+model EventReminder {
+  id                   String        @id @default(cuid())
+  eventId              String
+  event                CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  triggerMinutesBefore Int           // e.g. 10080 (1 week), 1440 (1 day), 120 (2 hours)
+  channel              String        @default("Email") // "Email" | "SMS" | "Push"
+  isTriggered          Boolean       @default(false)
+}
+
+model CaseFile {
+  id         String   @id @default(cuid())
+  fileName   String
+  fileSize   Int
+  mimeType   String
+  filePath   String
+  caseId     String
+  case       Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  uploadedAt DateTime @default(now())
+}
+
+model EmailLog {
+  id             String   @id @default(cuid())
+  to             String
+  subject        String
+  body           String
+  attachmentPath String?
+  status         String   @default("Delivered") // "Delivered" | "Failed"
+  errorMessage   String?
+  sentAt         DateTime @default(now())
+}
+
+model Invoice {
+  id             String            @id @default(cuid())
+  invoiceNumber  String            @unique
+  clientName     String
+  clientEmail    String
+  billingAddress String
+  matterRef      String
+  paymentTerms   String
+  globalRate     Int
+  issuedDate     String
+  status         String            @default("Draft") // "Draft" | "Approved"
+  subtotal       Float
+  tax            Float
+  total          Float
+  pdfPath        String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  caseId         String?
+  case           Case?             @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  lineItems      InvoiceLineItem[]
+}
+
+model InvoiceLineItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  code        String
+  description String
+  hours       String
+  rate        Int
+  amount      Float
+}
+
+model Email {
+  id             String    @id @default(cuid())
+  from           String
+  to             String
+  subject        String
+  body           String
+  direction      String    @default("Sent") // "Sent" | "Received"
+  status         String    @default("Delivered") // "Draft" | "Sent" | "Scheduled" | "Delivered" | "Failed"
+  isRead         Boolean   @default(true)
+  isArchived     Boolean   @default(false)
+  isStarred      Boolean   @default(false)
+  attachmentPath String?
+  errorMessage   String?
+  sentAt         DateTime  @default(now())
+  scheduledFor   DateTime?
+  
+  caseId         String?
+  case           Case?     @relation(fields: [caseId], references: [id], onDelete: SetNull)
+
+  // Real Gmail Sync Fields
+  gmailMessageId String?
+  threadId       String?
+  sender         String?
+  receiver       String?
+  date           DateTime?
+  attachments    String?
+  readStatus     Boolean?  @default(false)
+}
+
+model EmailSettings {
+  id                String  @id @default("default")
+  signature         String  @default("")
+  defaultFooter     String  @default("")
+  autoReplyEnabled  Boolean @default(false)
+  autoReplySubject  String  @default("Out of Office: Automatic Reply")
+  autoReplyBody     String  @default("Thank you for your message. We have received your email and will get back to you shortly.")
+
+  // Gmail Connection Settings
+  gmailConnected    Boolean @default(false)
+  gmailEmail        String  @default("")
+  gmailMethod       String  @default("OAuth") // "OAuth" | "AppPassword"
+  gmailAppPassword  String  @default("")
+  gmailAccessToken  String  @default("")
+  gmailRefreshToken String  @default("")
+
+  // Relevance / Spam Filter Settings
+  spamFilterEnabled  Boolean @default(false)
+  spamFilterKeywords String  @default("")
+}
+
+model GoogleAccount {
+  id           String   @id @default(cuid())
+  userId       String   @unique @default("default")
+  googleEmail  String
+  accessToken  String
+  refreshToken String
+  tokenExpiry  DateTime
+  connectedAt  DateTime @default(now())
+}
+
+// CLM tables (clm_contracts, clm_contract_templates, etc.) are managed by
+// the FastAPI/SQLAlchemy backend and accessed via prisma.$queryRawUnsafe().
+// They are intentionally NOT defined as Prisma models to avoid type coercion
+// conflicts with SQLite JSON/BOOLEAN column types.

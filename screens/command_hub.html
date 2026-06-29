@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LexDocx Legal AI Command Hub</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-on-surface": "#f2f0f3",
+                        "error-container": "#ffdad6",
+                        "on-tertiary-container": "#bd8a12",
+                        "on-secondary": "#ffffff",
+                        "inverse-surface": "#303033",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e4e2e5",
+                        "inverse-primary": "#b6c6ef",
+                        "on-secondary-fixed-variant": "#3c475a",
+                        "on-primary": "#ffffff",
+                        "tertiary-container": "#3b2800",
+                        "tertiary-fixed": "#ffdea6",
+                        "surface-container-low": "#f5f3f6",
+                        "on-primary-fixed": "#081b3a",
+                        "on-secondary-container": "#586377",
+                        "outline": "#75777f",
+                        "outline-variant": "#c5c6cf",
+                        "secondary": "#545f72",
+                        "on-secondary-fixed": "#111c2c",
+                        "secondary-fixed-dim": "#bcc7dd",
+                        "surface-tint": "#4e5e81",
+                        "secondary-container": "#d5e0f7",
+                        "background": "#fbf8fc",
+                        "on-error": "#ffffff",
+                        "on-surface-variant": "#44474e",
+                        "secondary-fixed": "#d8e3fa",
+                        "surface-container-high": "#e9e7eb",
+                        "on-primary-fixed-variant": "#364768",
+                        "surface-variant": "#e4e2e5",
+                        "on-tertiary-fixed-variant": "#5d4200",
+                        "surface-dim": "#dbd9dc",
+                        "primary-container": "#1a2b4b",
+                        "tertiary-fixed-dim": "#f7bd48",
+                        "on-primary-container": "#8293b8",
+                        "primary": "#031635",
+                        "error": "#ba1a1a",
+                        "surface-bright": "#fbf8fc",
+                        "on-surface": "#1b1b1e",
+                        "primary-fixed-dim": "#b6c6ef",
+                        "tertiary": "#211500",
+                        "on-tertiary-fixed": "#271900",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#efedf0",
+                        "surface": "#fbf8fc",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed": "#d8e2ff",
+                        "on-background": "#1b1b1e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "sm": "16px",
+                        "xl": "64px",
+                        "md": "24px",
+                        "lg": "40px",
+                        "gutter": "24px",
+                        "margin": "32px",
+                        "base": "4px",
+                        "xs": "8px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-xl": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "headline-xl": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "headline-lg": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #c5c6cf;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-background font-body-md text-on-surface">
+<!-- SideNavBar Shell -->
+<aside class="w-[280px] h-screen fixed left-0 top-0 bg-surface border-r border-outline-variant flex flex-col justify-between py-md px-xs z-[60]" id="sidebar">
+<div class="flex flex-col gap-sm">
+<div class="px-sm mb-lg">
+<h1 class="font-headline-lg text-headline-lg font-bold text-primary">LexDocx</h1>
+<p class="font-label-md text-label-md text-on-surface-variant">Legal Enterprise</p>
+</div>
+<nav class="flex flex-col gap-xs">
+<a class="flex items-center gap-sm px-sm py-xs hover:bg-surface-container-low transition-colors duration-200 text-secondary" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-body-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs hover:bg-surface-container-low transition-colors duration-200 text-secondary" href="#">
+<span class="material-symbols-outlined">work</span>
+<span class="font-body-md">Cases</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs hover:bg-surface-container-low transition-colors duration-200 text-secondary" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span class="font-body-md">Billing</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs text-primary font-bold border-r-4 border-primary transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">psychology</span>
+<span class="font-body-md">AI Hub</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs hover:bg-surface-container-low transition-colors duration-200 text-secondary" href="#">
+<span class="material-symbols-outlined">calendar_today</span>
+<span class="font-body-md">Calendar</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs hover:bg-surface-container-low transition-colors duration-200 text-secondary" href="#">
+<span class="material-symbols-outlined">video_chat</span>
+<span class="font-body-md">Meeting Room</span>
+</a>
+</nav>
+</div>
+<div class="px-sm">
+<a class="flex items-center gap-sm px-sm py-xs hover:bg-surface-container-low transition-colors duration-200 text-secondary" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-body-md">Profile Settings</span>
+</a>
+</div>
+</aside>
+<!-- TopNavBar Shell -->
+<header class="fixed top-0 left-[280px] right-0 h-16 bg-surface border-b border-outline-variant shadow-sm flex justify-between items-center px-gutter z-50">
+<div class="flex items-center gap-md">
+<span class="font-headline-md text-headline-md font-bold text-primary">Cases</span>
+<div class="flex items-center gap-sm">
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Documents</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Participants</a>
+<a class="font-label-md text-label-md text-primary border-b-2 border-primary pb-1" href="#">Timeline</a>
+</div>
+</div>
+<div class="flex items-center gap-md">
+<div class="relative group">
+<input class="bg-surface-container-low border-none rounded-full px-lg py-xs text-body-sm w-64 focus:ring-2 focus:ring-primary-container outline-none transition-all" placeholder="Search AI Workspace..." type="text"/>
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-body-sm">search</span>
+</div>
+<div class="flex items-center gap-sm">
+<button class="material-symbols-outlined p-xs hover:bg-surface-container-high rounded-full transition-colors">notifications</button>
+<button class="bg-primary text-on-primary px-md py-xs rounded-lg font-label-md flex items-center gap-xs active:scale-[0.98] duration-150">
+<span class="material-symbols-outlined text-sm">timer</span>
+                    Start Timer
+                </button>
+<div class="w-8 h-8 rounded-full bg-secondary-container overflow-hidden">
+<img alt="User Profile" class="w-full h-full object-cover" data-alt="A professional headshot of a senior legal partner in a sharp charcoal suit against a minimalist, high-end office background with soft bokeh lighting. The overall mood is authoritative and trustworthy, reflecting a premium legal environment with cool, professional color tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDf6_woGszS6E8WQ5PlupxfyteTE4-XyQkqndz48d8dNrA0SVtGeJo4QvB0ByvGjlwhkFaavwajx4rPgY2wHJTYMEZpCS1TEDeQJ63trNUJqOSC9FjErPLFlngZhlCnUxMQhENSLJLn0RWGEJEgRw85DjH3g93G-Hmp59Ax0mSNDz9jC50g5DbZfKbGhGeMbfWGhPhq-5ZipzIdUSJWjgzaXvvOb6EfYwgqlfs9ANykndj7PpMgpuehKVQ9clO9QqYgECsJJYQM1dyF"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="ml-[280px] mt-16 p-gutter min-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar">
+<!-- Intelligence Shared Email Router Row -->
+<section class="mb-gutter">
+<div class="bg-surface-container-lowest border border-outline-variant p-sm rounded-xl flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-md">
+<div class="flex -space-x-3">
+<div class="w-10 h-10 rounded-full border-2 border-surface overflow-hidden ring-1 ring-outline-variant" title="Lead Associate">
+<img alt="Lead Associate" data-alt="A professional portrait of a female lead associate attorney in business attire, looking confident in a modern architectural office setting. The lighting is crisp and even, emphasizing a high-performance corporate atmosphere with a clean, light-mode aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDCBxWuVrENACJEMPwf2lQSfRa3VMWUNI7reUFk86nYS7GWksGZ3dVsJCHmqU8fVUOYLhMyC9LI0WdW3G94KtPJycjKoyTsXDFK5L5lRfCxg797YzwB0HmEixNpd0NoVt6pq-F3Z1qEpVbx5iphnRYWpgUIED4q5VdsRjFW0uL5PapZ1UOwysaXtO2Zt_KgfBPr2nlVo1QQ7snQOPtEcIhbdr5fVMQmMRpyEq6ofAQf8O8q1Ag4EvEdpf1_PYkuVE0GBgJscbiW88yy"/>
+</div>
+<div class="w-10 h-10 rounded-full border-2 border-surface overflow-hidden ring-1 ring-outline-variant" title="Managing Partner">
+<img alt="Managing Partner" data-alt="A focused portrait of a mature male managing partner in a premium dark suit, standing in a brightly lit glass-walled office environment. The scene communicates prestige, experience, and institutional stability with a refined professional lighting setup." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB1M-TKUBziGTT-_-IpRNWQfXZvftw6VN_8d-5siy94w41zNtPR9k6Uz8b8hE46CKUULWOLTGFAOkPsPVMt7Gq0XBGiThssv1ODR7epQ9z9s_t1yv0YhQntk_Yshmg14s4UiPPniL0F8RdmdYVuLF94dUD71QOTdLBjyO5H_Dt6Xf_xqATr4AdTlcUAYtozQGQzteOb-zfPqVh-bcxdXRcVYF6QGRPlq2AyNvZys4fZ2l9R_AiHvPiarDPpXI9JUnLXaaL5XsQtZ5b8"/>
+</div>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md text-primary">AI Intelligence Shared Email Router</h3>
+<p class="font-body-sm text-on-surface-variant">Syncing 3 high-priority case briefs with leadership.</p>
+</div>
+</div>
+<button class="bg-primary-container text-on-primary-container px-lg py-sm rounded-lg font-headline-md flex items-center gap-sm hover:opacity-90 active:scale-95 transition-all">
+<span class="material-symbols-outlined">send</span>
+                    One-Click Send
+                </button>
+</div>
+</section>
+<!-- Dual-Pane Workspace -->
+<div class="grid grid-cols-12 gap-gutter h-[calc(100vh-280px)] min-h-[600px]">
+<!-- Left Pane: Upload Zone -->
+<section class="col-span-12 lg:col-span-5 h-full">
+<div class="bg-white border border-outline-variant rounded-xl p-md h-full flex flex-col">
+<div class="flex items-center justify-between mb-sm">
+<h2 class="font-headline-lg text-headline-lg text-primary">Document Vault</h2>
+<span class="material-symbols-outlined text-on-surface-variant">upload_file</span>
+</div>
+<div class="flex-grow flex flex-col items-center justify-center border-2 border-dashed border-outline-variant rounded-lg bg-surface-container-low group hover:bg-secondary-container/10 hover:border-primary transition-all cursor-pointer">
+<div class="text-center p-lg">
+<span class="material-symbols-outlined text-display-lg text-on-surface-variant group-hover:text-primary mb-sm">cloud_upload</span>
+<p class="font-headline-md text-primary mb-xs">Drag &amp; Drop Legal Documents</p>
+<p class="font-body-sm text-on-surface-variant mb-md">Support for PDF, DOCX, and OCR Scans (Max 50MB)</p>
+<button class="border border-primary text-primary px-lg py-xs rounded-lg font-label-md hover:bg-primary hover:text-on-primary transition-colors">Select from Local Drive</button>
+</div>
+</div>
+<div class="mt-md">
+<h4 class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant mb-xs">Recent Uploads</h4>
+<ul class="space-y-2">
+<li class="flex items-center gap-sm p-sm bg-surface-container rounded-lg border border-transparent hover:border-outline-variant">
+<span class="material-symbols-outlined text-error">picture_as_pdf</span>
+<div class="flex-grow">
+<p class="font-body-sm font-bold text-on-surface">Deposition_Witness_A.pdf</p>
+<p class="text-[10px] text-on-surface-variant">2.4 MB • Uploaded 12m ago</p>
+</div>
+<span class="material-symbols-outlined text-body-sm text-primary">check_circle</span>
+</li>
+<li class="flex items-center gap-sm p-sm bg-surface-container rounded-lg border border-transparent hover:border-outline-variant">
+<span class="material-symbols-outlined text-primary">description</span>
+<div class="flex-grow">
+<p class="font-body-sm font-bold text-on-surface">Settlement_Agreement_V4.docx</p>
+<p class="text-[10px] text-on-surface-variant">840 KB • Uploaded 1h ago</p>
+</div>
+<span class="material-symbols-outlined text-body-sm text-primary">check_circle</span>
+</li>
+</ul>
+</div>
+</div>
+</section>
+<!-- Right Pane: AI Tabbed Interface -->
+<section class="col-span-12 lg:col-span-7 h-full">
+<div class="bg-white border border-outline-variant rounded-xl h-full flex flex-col overflow-hidden">
+<div class="bg-surface-container flex border-b border-outline-variant">
+<button class="px-md py-sm font-label-md text-primary border-b-2 border-primary bg-white flex items-center gap-xs" id="tab-btn-summary" onclick="switchTab('summary')">
+<span class="material-symbols-outlined text-body-md">article</span> Executive Summary
+                        </button>
+<button class="px-md py-sm font-label-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-xs" id="tab-btn-risk" onclick="switchTab('risk')">
+<span class="material-symbols-outlined text-body-md">warning</span> Risk Assessment
+                        </button>
+<button class="px-md py-sm font-label-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-xs" id="tab-btn-deadlines" onclick="switchTab('deadlines')">
+<span class="material-symbols-outlined text-body-md">event_available</span> Court Deadlines
+                        </button>
+</div>
+<div class="flex-grow p-md overflow-y-auto custom-scrollbar bg-surface-container-lowest">
+<!-- Content: Executive Summary -->
+<div class="tab-pane" id="tab-content-summary">
+<div class="prose max-w-none">
+<div class="flex items-center justify-between mb-md">
+<h3 class="font-headline-lg text-primary">Case Brief: Anderson vs. SpectraCorp</h3>
+<span class="bg-secondary-container text-on-secondary-container px-sm py-1 rounded-full text-xs font-bold">AI GENERATED • VERIFIED</span>
+</div>
+<p class="text-body-md text-on-surface leading-relaxed mb-md">
+                                    The document outlines a breach of contract dispute regarding software delivery timelines. Preliminary analysis suggests that the defendant (SpectraCorp) failed to meet three critical milestones established in the Q3 Amendment.
+                                </p>
+<div class="grid grid-cols-2 gap-md mb-md">
+<div class="p-sm bg-surface-container-low rounded-lg border border-outline-variant">
+<p class="font-label-md text-primary uppercase">Key Party</p>
+<p class="font-body-md font-bold">Johnathan Anderson (Plaintiff)</p>
+</div>
+<div class="p-sm bg-surface-container-low rounded-lg border border-outline-variant">
+<p class="font-label-md text-primary uppercase">Estimated Damages</p>
+<p class="font-body-md font-bold text-error">$1.2M - $1.8M USD</p>
+</div>
+</div>
+<h4 class="font-headline-md text-primary mb-sm">Core Findings</h4>
+<ul class="list-disc pl-sm space-y-xs text-body-md text-on-surface">
+<li>Contract Article 12.4 explicitly defines delay penalties.</li>
+<li>Notice of default was served on Nov 14th, 2023.</li>
+<li>Defendant claim of 'Force Majeure' lacks sufficient evidentiary backing in Section 5.</li>
+</ul>
+</div>
+</div>
+<!-- Content: Risk Assessment (Accordions) -->
+<div class="tab-pane hidden" id="tab-content-risk">
+<h3 class="font-headline-lg text-primary mb-md">Vulnerability Matrix</h3>
+<div class="space-y-sm">
+<div class="border border-outline-variant rounded-lg overflow-hidden">
+<button class="w-full flex items-center justify-between p-md bg-white hover:bg-surface-container-low transition-all" onclick="toggleAccordion(this)">
+<div class="flex items-center gap-sm">
+<span class="w-3 h-3 rounded-full bg-error"></span>
+<span class="font-body-md font-bold">Inconsistent Witness Statements</span>
+</div>
+<span class="material-symbols-outlined transition-transform">expand_more</span>
+</button>
+<div class="hidden p-md bg-surface border-t border-outline-variant text-body-sm text-on-surface">
+                                        AI has detected a 42% discrepancy between the deposition given on Oct 2nd and the written statement submitted by the lead engineer. Recommend immediate reconciliation interview.
+                                    </div>
+</div>
+<div class="border border-outline-variant rounded-lg overflow-hidden">
+<button class="w-full flex items-center justify-between p-md bg-white hover:bg-surface-container-low transition-all" onclick="toggleAccordion(this)">
+<div class="flex items-center gap-sm">
+<span class="w-3 h-3 rounded-full bg-tertiary-fixed-dim"></span>
+<span class="font-body-md font-bold">Jurisdictional Ambiguity</span>
+</div>
+<span class="material-symbols-outlined transition-transform">expand_more</span>
+</button>
+<div class="hidden p-md bg-surface border-t border-outline-variant text-body-sm text-on-surface">
+                                        The governing law clause references Delaware, but the operational headquarters are in California. Possible motion to dismiss for lack of jurisdiction.
+                                    </div>
+</div>
+<div class="border border-outline-variant rounded-lg overflow-hidden">
+<button class="w-full flex items-center justify-between p-md bg-white hover:bg-surface-container-low transition-all" onclick="toggleAccordion(this)">
+<div class="flex items-center gap-sm">
+<span class="w-3 h-3 rounded-full bg-primary"></span>
+<span class="font-body-md font-bold">Privilege Escalation Risk</span>
+</div>
+<span class="material-symbols-outlined transition-transform">expand_more</span>
+</button>
+<div class="hidden p-md bg-surface border-t border-outline-variant text-body-sm text-on-surface">
+                                        Three internal memos contain potentially attorney-client privileged information but were not flagged in the initial human review. Automated tagging complete.
+                                    </div>
+</div>
+</div>
+</div>
+<!-- Content: Court Deadlines -->
+<div class="tab-pane hidden" id="tab-content-deadlines">
+<div class="bg-primary-container p-md rounded-xl text-on-primary-container mb-md flex items-center justify-between">
+<div>
+<h3 class="font-headline-md">Critical Timeline Detected</h3>
+<p class="font-body-sm">AI extracted 5 statutory deadlines from the complaint.</p>
+</div>
+<button class="bg-surface text-primary px-md py-xs rounded-lg font-label-md">Sync to Outlook</button>
+</div>
+<div class="space-y-sm">
+<div class="flex items-center gap-md p-sm border-l-4 border-error bg-surface-container rounded-r-lg">
+<div class="text-center min-w-[60px]">
+<p class="font-label-md text-error">DEC</p>
+<p class="font-headline-lg">14</p>
+</div>
+<div>
+<p class="font-body-md font-bold">Answer to Amended Complaint Due</p>
+<p class="text-body-sm text-on-surface-variant">Superior Court of San Francisco • Case #23-4412</p>
+</div>
+</div>
+<div class="flex items-center gap-md p-sm border-l-4 border-primary bg-surface-container rounded-r-lg opacity-80">
+<div class="text-center min-w-[60px]">
+<p class="font-label-md text-primary">JAN</p>
+<p class="font-headline-lg">05</p>
+</div>
+<div>
+<p class="font-body-md font-bold">Discovery Cut-off Phase 1</p>
+<p class="text-body-sm text-on-surface-variant">Expert Witness Disclosures only.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Utility Footer -->
+<div class="p-sm bg-surface-container-high border-t border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+<span class="font-label-md text-primary">AI Confidence: 98%</span>
+</div>
+<div class="flex items-center gap-xs">
+<button class="p-xs hover:bg-surface-container-highest rounded transition-colors material-symbols-outlined text-body-md" title="Copy to Clipboard">content_copy</button>
+<button class="p-xs hover:bg-surface-container-highest rounded transition-colors material-symbols-outlined text-body-md" title="Download PDF Report">download</button>
+<button class="p-xs hover:bg-surface-container-highest rounded transition-colors material-symbols-outlined text-body-md" title="Regenerate Analysis">refresh</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script>
+        function switchTab(tabName) {
+            const tabs = ['summary', 'risk', 'deadlines'];
+            tabs.forEach(t => {
+                const content = document.getElementById(`tab-content-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tabName) {
+                    content.classList.remove('hidden');
+                    btn.classList.add('bg-white', 'text-primary', 'border-primary', 'border-b-2');
+                    btn.classList.remove('text-on-surface-variant');
+                } else {
+                    content.classList.add('hidden');
+                    btn.classList.remove('bg-white', 'text-primary', 'border-primary', 'border-b-2');
+                    btn.classList.add('text-on-surface-variant');
+                }
+            });
+        }
+
+        function toggleAccordion(btn) {
+            const content = btn.nextElementSibling;
+            const icon = btn.querySelector('.material-symbols-outlined');
+            content.classList.toggle('hidden');
+            if (content.classList.contains('hidden')) {
+                icon.style.transform = 'rotate(0deg)';
+            } else {
+                icon.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        // Simple drag & drop visual interaction
+        const dropzone = document.querySelector('.group.cursor-pointer');
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('bg-primary-container/10', 'border-primary');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('bg-primary-container/10', 'border-primary');
+        });
+    </script>
+</body></html>

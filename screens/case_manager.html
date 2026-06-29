@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LexDocx Case Manager</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-on-surface": "#f2f0f3",
+                        "error-container": "#ffdad6",
+                        "on-tertiary-container": "#bd8a12",
+                        "on-secondary": "#ffffff",
+                        "inverse-surface": "#303033",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e4e2e5",
+                        "inverse-primary": "#b6c6ef",
+                        "on-secondary-fixed-variant": "#3c475a",
+                        "on-primary": "#ffffff",
+                        "tertiary-container": "#3b2800",
+                        "tertiary-fixed": "#ffdea6",
+                        "surface-container-low": "#f5f3f6",
+                        "on-primary-fixed": "#081b3a",
+                        "on-secondary-container": "#586377",
+                        "outline": "#75777f",
+                        "outline-variant": "#c5c6cf",
+                        "secondary": "#545f72",
+                        "on-secondary-fixed": "#111c2c",
+                        "secondary-fixed-dim": "#bcc7dd",
+                        "surface-tint": "#4e5e81",
+                        "secondary-container": "#d5e0f7",
+                        "background": "#fbf8fc",
+                        "on-error": "#ffffff",
+                        "on-surface-variant": "#44474e",
+                        "secondary-fixed": "#d8e3fa",
+                        "surface-container-high": "#e9e7eb",
+                        "on-primary-fixed-variant": "#364768",
+                        "surface-variant": "#e4e2e5",
+                        "on-tertiary-fixed-variant": "#5d4200",
+                        "surface-dim": "#dbd9dc",
+                        "primary-container": "#1a2b4b",
+                        "tertiary-fixed-dim": "#f7bd48",
+                        "on-primary-container": "#8293b8",
+                        "primary": "#031635",
+                        "error": "#ba1a1a",
+                        "surface-bright": "#fbf8fc",
+                        "on-surface": "#1b1b1e",
+                        "primary-fixed-dim": "#b6c6ef",
+                        "tertiary": "#211500",
+                        "on-tertiary-fixed": "#271900",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#efedf0",
+                        "surface": "#fbf8fc",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed": "#d8e2ff",
+                        "on-background": "#1b1b1e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "sm": "16px",
+                        "xl": "64px",
+                        "md": "24px",
+                        "lg": "40px",
+                        "gutter": "24px",
+                        "margin": "32px",
+                        "base": "4px",
+                        "xs": "8px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-xl": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "headline-xl": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "headline-lg": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { background-color: #fbf8fc; font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .case-row:hover { background-color: rgba(26, 43, 75, 0.02); }
+        .glass-panel { backdrop-filter: blur(8px); background-color: rgba(255, 255, 255, 0.9); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    </style>
+</head>
+<body class="text-on-surface">
+<!-- Persistent SideNavBar -->
+<aside class="w-[280px] h-screen fixed left-0 top-0 bg-surface dark:bg-primary-container border-r border-outline-variant flex flex-col justify-between py-md px-xs z-50">
+<div class="space-y-md">
+<div class="px-sm flex items-center gap-xs">
+<span class="material-symbols-outlined text-primary dark:text-primary-fixed-dim" style="font-size: 32px;">balance</span>
+<div>
+<h1 class="font-headline-lg text-headline-lg font-bold text-primary dark:text-on-primary-container">LexDocx</h1>
+<p class="font-label-md text-label-md text-on-surface-variant uppercase tracking-widest opacity-70">Legal Enterprise</p>
+</div>
+</div>
+<nav class="space-y-xs">
+<a class="flex items-center gap-sm px-sm py-xs text-secondary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-body-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs text-primary dark:text-primary-fixed font-bold border-r-4 border-primary dark:border-primary-fixed bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">work</span>
+<span class="font-body-md">Cases</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs text-secondary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span class="font-body-md">Billing</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs text-secondary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">psychology</span>
+<span class="font-body-md">AI Hub</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs text-secondary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">calendar_today</span>
+<span class="font-body-md">Calendar</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs text-secondary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">video_chat</span>
+<span class="font-body-md">Meeting Room</span>
+</a>
+</nav>
+</div>
+<div class="px-xs pt-md border-t border-outline-variant">
+<a class="flex items-center gap-sm px-sm py-xs text-secondary hover:bg-surface-container-low transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-body-md">Profile Settings</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="ml-[280px] min-h-screen flex flex-col">
+<!-- TopAppBar -->
+<header class="fixed top-0 left-[280px] right-0 h-16 bg-surface border-b border-outline-variant flex justify-between items-center px-gutter z-40 shadow-sm">
+<div class="flex items-center gap-md">
+<h2 class="font-headline-md text-headline-md font-bold text-primary">Cases</h2>
+<nav class="flex gap-md h-full items-center pt-1">
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Documents</a>
+<a class="font-label-md text-label-md text-primary border-b-2 border-primary pb-1" href="#">Participants</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Timeline</a>
+</nav>
+</div>
+<div class="flex items-center gap-md">
+<div class="relative">
+<input class="bg-surface-container-low border-none rounded-full px-lg py-xs text-body-sm w-64 focus:ring-2 focus:ring-primary/20" placeholder="Search matters..." type="text"/>
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+</div>
+<button class="flex items-center gap-xs bg-primary text-on-primary px-md py-xs rounded-lg font-label-md hover:opacity-90 transition-opacity">
+<span class="material-symbols-outlined" style="font-size: 18px;">timer</span>
+                    Start Timer
+                </button>
+<div class="flex items-center gap-sm">
+<button class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container-highest transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<img alt="User" class="w-8 h-8 rounded-full border border-outline-variant" data-alt="A professional headshot of a corporate lawyer in a sharp dark navy suit, looking confident and approachable against a blurred high-end office background. The lighting is soft and flattering, emphasizing a modern corporate aesthetic with high-key whites and clean lines. The overall mood is authoritative, prestigious, and highly efficient, fitting for an elite legal enterprise." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAZQXwLhsWKcvbdt7dgBTRv376jHzdO9jAGlNIVvW8QKuMZ_1p4NlRA0tOH8qho2hcf1O0Sjy_aAoc8e01QpxnfmPrrIiynUiFYuRhhwvCSzEP1DwF2SdhL4sCtXaRJJWEbm7U7B4fgf51rP2v8PeRBiPDG8wOpvNY68v7a_GRytTmUkcxK-WEMUO7g2Jlh9hQBaa3dou42GA0boxSYubLgnLBLfRgKpD1l_KeTds8-3ytlGDYSLGVX2CuJg2go0t7RQozWq8StNonn"/>
+</div>
+</div>
+</header>
+<!-- Page Content -->
+<div class="mt-16 p-gutter flex gap-gutter">
+<!-- Matter Directory Grid Section -->
+<section class="flex-1 space-y-md">
+<div class="flex justify-between items-end">
+<div>
+<h3 class="font-headline-lg text-headline-lg text-primary">Matter Directory</h3>
+<p class="font-body-sm text-on-surface-variant">Manage and allocate resources across active legal proceedings.</p>
+</div>
+<div class="flex gap-xs">
+<button class="bg-surface border border-outline-variant px-sm py-xs rounded flex items-center gap-xs font-label-md text-primary hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined" style="font-size: 18px;">filter_list</span> Filter
+                        </button>
+<button class="bg-primary text-on-primary px-md py-xs rounded flex items-center gap-xs font-label-md hover:opacity-90 transition-opacity shadow-sm">
+<span class="material-symbols-outlined" style="font-size: 18px;">add</span> New Case
+                        </button>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant">
+<th class="px-md py-sm font-label-md text-on-surface-variant uppercase tracking-wider">Case Title</th>
+<th class="px-md py-sm font-label-md text-on-surface-variant uppercase tracking-wider">Primary Client</th>
+<th class="px-md py-sm font-label-md text-on-surface-variant uppercase tracking-wider">Status</th>
+<th class="px-md py-sm font-label-md text-on-surface-variant uppercase tracking-wider">Assigned Team</th>
+<th class="px-md py-sm font-label-md text-on-surface-variant uppercase tracking-wider">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<!-- Case Row 1 -->
+<tr class="case-row cursor-pointer transition-colors" onclick="toggleConsole('Lexington vs. Allied Tech')">
+<td class="px-md py-md">
+<p class="font-body-md font-bold text-primary">Lexington vs. Allied Tech</p>
+<p class="font-body-sm text-on-surface-variant">Civil Litigation • #2024-0892</p>
+</td>
+<td class="px-md py-md">
+<p class="font-body-md">Lexington Capital Group</p>
+</td>
+<td class="px-md py-md">
+<span class="bg-secondary-container text-on-secondary-container px-sm py-base rounded-full font-label-md">Active</span>
+</td>
+<td class="px-md py-md">
+<div class="flex -space-x-2">
+<img class="w-8 h-8 rounded-full border-2 border-surface-container-lowest" data-alt="A diverse female professional in a modern office, smiling confidently, in a high-key lighting environment with corporate prestige style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCPW3t7RabatxtMRpBUL8vDW7ElYSNUZCzuRmnhIEevyMpmeAFeC49um13Ghih3FDuKdSvJwfK1oYZ5avMlqKO_4dBGWWNRwbqHHMvFB8KiB-_1gq4FJw9zU_OMJRRVDNcWbFnswOSo0c7DYwxkex9zEQYzMlSWJShwp4ytn0FPspnp3L7EJRZ19sTsXyGpeNGrkE8wikMF5fDcADLymmGasm-JrA3ER3jRFHZ2GGN_gP9HhNf8N26oEXhhh8gvzRN7qqRZfn8PEzpE"/>
+<img class="w-8 h-8 rounded-full border-2 border-surface-container-lowest" data-alt="A male associate in a smart casual business outfit, bright corporate office setting, focused and professional." src="https://lh3.googleusercontent.com/aida-public/AB6AXuALujREUWH888zWWPENi4I-szqdUbN3oHv6U8ePmPZkNT3N2g6d4RHgw1kW2ptw7h23WBWMIP41GNjgVzYXbOEuRk7zSjuyG3qhSMHKOF11jFbkz6cFgsV5R4sHsBGDdkvbGaei_N1_ouxbYqL00jE0wEWXf2RRugq_N6yyHSuIZxv0DNNhux8Uk44ycDdtLk0aH0uewadvD-drTDGs_oICaG0TEU-jW6HGi0EUM457UQh3PrLExpLLPaE4Cn_5iMZncuZvRpugTXEi"/>
+<div class="w-8 h-8 rounded-full border-2 border-surface-container-lowest bg-surface-container-highest flex items-center justify-center text-[10px] font-bold">+2</div>
+</div>
+</td>
+<td class="px-md py-md">
+<span class="material-symbols-outlined text-on-surface-variant hover:text-primary">more_vert</span>
+</td>
+</tr>
+<!-- Case Row 2 -->
+<tr class="case-row cursor-pointer transition-colors" onclick="toggleConsole('State of NY vs. Harrison')">
+<td class="px-md py-md">
+<p class="font-body-md font-bold text-primary">State of NY vs. Harrison</p>
+<p class="font-body-sm text-on-surface-variant">Criminal Defense • #2024-1102</p>
+</td>
+<td class="px-md py-md">
+<p class="font-body-md">Arthur Harrison</p>
+</td>
+<td class="px-md py-md">
+<span class="bg-error-container text-on-error-container px-sm py-base rounded-full font-label-md">In Court</span>
+</td>
+<td class="px-md py-md">
+<div class="flex -space-x-2">
+<img class="w-8 h-8 rounded-full border-2 border-surface-container-lowest" data-alt="A senior partner with graying hair in a traditional lawyer's office, authoritative and experienced, cinematic office lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCNTwMUcnSFjzsPZcxoR80bkmc31w0P9ckQRJvKj-6h7XA24YKZPE4yTM8I7tLU4pAW1qfN6UDoLalBbqHLu21-oBysdcHgNP9LL5vbfCUoIGeVBUo630LmKaqH86L7dKM4X8q2a0enWtPl5Zh1MCvTrGhRiLU8wvVA49JUU_O0K4PVD8X2hQnUc0Ordw3i0vT056NgQhqgQ4Qoi3xN7rL3f6NvLwDLjs89f4kx6Z51LsSn1zoUBHNF2kB__1rSrEObPS8i6bPQlHXG"/>
+<div class="w-8 h-8 rounded-full border-2 border-surface-container-lowest bg-surface-container-highest flex items-center justify-center text-[10px] font-bold">+1</div>
+</div>
+</td>
+<td class="px-md py-md">
+<span class="material-symbols-outlined text-on-surface-variant hover:text-primary">more_vert</span>
+</td>
+</tr>
+<!-- Case Row 3 -->
+<tr class="case-row cursor-pointer bg-surface-container-low transition-colors" onclick="toggleConsole('Matter of G&amp;S Merger')">
+<td class="px-md py-md">
+<p class="font-body-md font-bold text-primary">Matter of G&amp;S Merger</p>
+<p class="font-body-sm text-on-surface-variant">Corporate M&amp;A • #2024-0441</p>
+</td>
+<td class="px-md py-md">
+<p class="font-body-md">Global &amp; South Co.</p>
+</td>
+<td class="px-md py-md">
+<span class="bg-secondary-container text-on-secondary-container px-sm py-base rounded-full font-label-md">Active</span>
+</td>
+<td class="px-md py-md">
+<div class="flex -space-x-2">
+<img class="w-8 h-8 rounded-full border-2 border-surface-container-lowest" data-alt="Professional female legal researcher in a modern library, focus and precision, bright clean aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDtyDQ3wrPOmA_R0L30NJXf0jOlxizCU6B1R_2Ixm_MXc2Sc4_9q3p4P4z4_kAm5-RJ7Gvcizs20dO0Wh-OHqshkWliSgWAvX4LkuM1noMhJLavs7_8yObyJLPbekXSSZasaBcN-xeK2PJGS1TrsYLSdEfeADQuXyWPVJNGFdUTNOOm6aLp-BYzmQu_WAQaItO_67_K40c0j-1_DC9FiiG1Xb2untvLiNdKP_rmRfmS1mNkUMTdzlzj0THkMQmYWiE6PyFUO1j1GIfz"/>
+</div>
+</td>
+<td class="px-md py-md">
+<span class="material-symbols-outlined text-on-surface-variant hover:text-primary">more_vert</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Capacity Indicators -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-md">
+<div class="bg-surface-container-lowest border border-outline-variant p-md rounded-xl">
+<div class="flex justify-between items-center mb-xs">
+<span class="font-label-md text-on-surface-variant">Senior Partners</span>
+<span class="bg-tertiary-fixed text-on-tertiary-fixed-variant px-xs py-base rounded text-[10px] font-bold">85% LOAD</span>
+</div>
+<div class="flex gap-sm items-center">
+<span class="material-symbols-outlined text-primary" style="font-size: 20px;">groups</span>
+<span class="font-headline-md text-headline-md text-primary">12/15</span>
+<span class="font-body-sm text-on-surface-variant">Active Seats</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant p-md rounded-xl">
+<div class="flex justify-between items-center mb-xs">
+<span class="font-label-md text-on-surface-variant">Junior Associates</span>
+<span class="bg-secondary-fixed text-on-secondary-fixed-variant px-xs py-base rounded text-[10px] font-bold">42% LOAD</span>
+</div>
+<div class="flex gap-sm items-center">
+<span class="material-symbols-outlined text-primary" style="font-size: 20px;">person_search</span>
+<span class="font-headline-md text-headline-md text-primary">08/19</span>
+<span class="font-body-sm text-on-surface-variant">Available Capacity</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant p-md rounded-xl">
+<div class="flex justify-between items-center mb-xs">
+<span class="font-label-md text-on-surface-variant">Case Velocity</span>
+<span class="text-on-tertiary-container font-label-md">+12%</span>
+</div>
+<div class="flex gap-sm items-center">
+<span class="material-symbols-outlined text-primary" style="font-size: 20px;">speed</span>
+<span class="font-headline-md text-headline-md text-primary">4.2</span>
+<span class="font-body-sm text-on-surface-variant">Avg Days/Phase</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Management Console (Slide-out intent but always visible on Desktop as a secondary focus) -->
+<aside class="w-[400px] flex flex-col gap-md sticky top-[88px] h-[calc(100vh-112px)]" id="management-console">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl flex-1 flex flex-col shadow-sm">
+<div class="p-md border-b border-outline-variant">
+<div class="flex justify-between items-start mb-sm">
+<h4 class="font-headline-md text-headline-md text-primary" id="case-name">Matter of G&amp;S Merger</h4>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:bg-surface-container-low rounded p-1">close</span>
+</div>
+<div class="flex gap-sm">
+<span class="flex items-center gap-xs font-label-md text-secondary"><span class="material-symbols-outlined" style="font-size: 14px;">history</span> Last update: 2h ago</span>
+</div>
+</div>
+<div class="p-md space-y-lg flex-1 overflow-y-auto">
+<!-- Associate Assigner Widget -->
+<div class="space-y-sm">
+<h5 class="font-label-md text-on-surface-variant uppercase tracking-widest">Team Allocation</h5>
+<div class="relative">
+<input class="w-full bg-surface border border-outline-variant rounded-lg px-md py-xs text-body-sm focus:ring-2 focus:ring-primary/20" placeholder="Assign associate..." type="text"/>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant" style="font-size: 18px;">search</span>
+</div>
+<div class="flex flex-wrap gap-xs">
+<div class="bg-surface-container-low border border-outline-variant rounded-lg p-xs flex items-center gap-sm group">
+<img class="w-6 h-6 rounded-full" data-alt="Professional male attorney profile picture, high-end studio lighting, sharp corporate look." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCMDQ9YLvSRAH0NKiiooFmZeRZ9qYmDsSuCpP3VlNUEh-PF9vA28zeQehGAmAlArmSaff-jmlc2R33tvisthC_XEZB0t8KAkNOvNwmndyjMYoOu0M3cRMJys2s2T_Keh5OMryvIgIDf3AVJr7ozHQnK2I_rQTHuKbXr0a8ANbHI-P6ZcbqGh4PjcuTs-nahNze4HTTTCDrYAAgX_5RNbokWGQ-u3Xwah1QALYT8NNPhfyI6rmcG6PBfQMfuJboexjkvQlMvv2ReVyYu"/>
+<div class="flex flex-col">
+<span class="font-label-md leading-none">Marcus Thorne</span>
+<span class="text-[10px] text-on-surface-variant">3/5 cases</span>
+</div>
+<button class="material-symbols-outlined text-[14px] text-error opacity-0 group-hover:opacity-100 transition-opacity">cancel</button>
+</div>
+<div class="bg-surface-container-low border border-outline-variant rounded-lg p-xs flex items-center gap-sm group">
+<img class="w-6 h-6 rounded-full" data-alt="Professional female legal associate portrait, corporate office background, modern authoritative style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCJ9IZ5gDDU2VUO0jaLTOTHjoVUkFfODEKy4GUMZHjWfe3R2EL9D38XDO-KR8nFLG9h6gCTmhEC0bkyfRJ2KESfQWQKrv42LnCBi4MLeaSsbR-Ujcg9RI3L-hs41LlgzCxxpBEN37YmYPfU8kJV7TJtqZ_wrdoEBNjUkvIE8BJa2faB6drhA4dtBf8WosQsRnzTzlcLH2T7n5nvzqWISXE6Ot2rC2W4Ny3v9lVArjhetzWiMUaGgMJS4tSoTz4zCf3plk3s2pkk-NZ_"/>
+<div class="flex flex-col">
+<span class="font-label-md leading-none">Elisa Vance</span>
+<span class="text-[10px] text-on-surface-variant">1/5 cases</span>
+</div>
+<button class="material-symbols-outlined text-[14px] text-error opacity-0 group-hover:opacity-100 transition-opacity">cancel</button>
+</div>
+</div>
+</div>
+<!-- Resource Availability -->
+<div class="space-y-sm">
+<h5 class="font-label-md text-on-surface-variant uppercase tracking-widest">Recommended Support</h5>
+<div class="space-y-xs">
+<div class="flex justify-between items-center p-sm bg-surface-container-lowest border border-outline-variant rounded-lg">
+<div class="flex gap-sm items-center">
+<div class="w-2 h-2 rounded-full bg-green-500"></div>
+<span class="font-body-sm">Jessica Miller (Clerk)</span>
+</div>
+<span class="font-label-md text-on-secondary-container bg-secondary-fixed px-xs py-base rounded">0/5 Capacity</span>
+</div>
+<div class="flex justify-between items-center p-sm bg-surface-container-lowest border border-outline-variant rounded-lg">
+<div class="flex gap-sm items-center">
+<div class="w-2 h-2 rounded-full bg-tertiary-fixed-dim"></div>
+<span class="font-body-sm">David Chen (Research)</span>
+</div>
+<span class="font-label-md text-on-tertiary-fixed-variant bg-tertiary-fixed px-xs py-base rounded">4/5 Capacity</span>
+</div>
+</div>
+</div>
+<!-- Action Area -->
+<div class="pt-md">
+<button class="w-full bg-primary text-on-primary font-headline-md py-sm rounded-xl hover:shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-sm" onclick="triggerBroadcast()">
+<span class="material-symbols-outlined">send</span>
+                                Update Case &amp; Broadcast
+                            </button>
+</div>
+</div>
+</div>
+<!-- Email Broadcast Confirmation (Animated Overlay) -->
+<div class="hidden animate-in slide-in-from-bottom duration-500 bg-primary-container text-on-primary-container p-md rounded-xl border border-outline flex flex-col gap-sm shadow-xl" id="broadcast-toast">
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-tertiary-fixed-dim">verified_user</span>
+<p class="font-label-md">Asynchronous Broadcast Initiated</p>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<div class="w-6 h-6 rounded-full bg-on-primary-container flex items-center justify-center text-[8px] text-primary-container">PA</div>
+<div class="w-6 h-6 rounded-full bg-on-primary-container flex items-center justify-center text-[8px] text-primary-container">AS</div>
+<div class="w-6 h-6 rounded-full bg-on-primary-container flex items-center justify-center text-[8px] text-primary-container">CL</div>
+</div>
+<span class="font-body-sm italic text-on-primary-container/70">Syncing with SMTP...</span>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<script>
+        function toggleConsole(caseName) {
+            document.getElementById('case-name').innerText = caseName;
+            const consolePanel = document.getElementById('management-console');
+            consolePanel.classList.add('animate-pulse');
+            setTimeout(() => consolePanel.classList.remove('animate-pulse'), 500);
+        }
+
+        function triggerBroadcast() {
+            const toast = document.getElementById('broadcast-toast');
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            
+            // Artificial delay to simulate processing
+            setTimeout(() => {
+                toast.innerHTML = `
+                    <div class="flex items-center gap-sm">
+                        <span class="material-symbols-outlined text-green-400">check_circle</span>
+                        <p class="font-label-md">Email Broadcast Delivered</p>
+                    </div>
+                    <p class="text-[10px] opacity-70">Partner, Associate, and Client notified successfully.</p>
+                `;
+                setTimeout(() => {
+                    toast.classList.add('opacity-0');
+                    setTimeout(() => {
+                        toast.classList.add('hidden');
+                        toast.classList.remove('flex', 'opacity-0');
+                        toast.innerHTML = `
+                            <div class="flex items-center gap-sm">
+                                <span class="material-symbols-outlined text-tertiary-fixed-dim">verified_user</span>
+                                <p class="font-label-md">Asynchronous Broadcast Initiated</p>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div class="flex -space-x-2">
+                                    <div class="w-6 h-6 rounded-full bg-on-primary-container flex items-center justify-center text-[8px] text-primary-container">PA</div>
+                                    <div class="w-6 h-6 rounded-full bg-on-primary-container flex items-center justify-center text-[8px] text-primary-container">AS</div>
+                                    <div class="w-6 h-6 rounded-full bg-on-primary-container flex items-center justify-center text-[8px] text-primary-container">CL</div>
+                                </div>
+                                <span class="font-body-sm italic text-on-primary-container/70">Syncing with SMTP...</span>
+                            </div>
+                        `;
+                    }, 500);
+                }, 3000);
+            }, 1500);
+        }
+    </script>
+</body></html>

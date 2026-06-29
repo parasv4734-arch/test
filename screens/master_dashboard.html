@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LexDocx - Master Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-on-surface": "#f2f0f3",
+                        "error-container": "#ffdad6",
+                        "on-tertiary-container": "#bd8a12",
+                        "on-secondary": "#ffffff",
+                        "inverse-surface": "#303033",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e4e2e5",
+                        "inverse-primary": "#b6c6ef",
+                        "on-secondary-fixed-variant": "#3c475a",
+                        "on-primary": "#ffffff",
+                        "tertiary-container": "#3b2800",
+                        "tertiary-fixed": "#ffdea6",
+                        "surface-container-low": "#f5f3f6",
+                        "on-primary-fixed": "#081b3a",
+                        "on-secondary-container": "#586377",
+                        "outline": "#75777f",
+                        "outline-variant": "#c5c6cf",
+                        "secondary": "#545f72",
+                        "on-secondary-fixed": "#111c2c",
+                        "secondary-fixed-dim": "#bcc7dd",
+                        "surface-tint": "#4e5e81",
+                        "secondary-container": "#d5e0f7",
+                        "background": "#fbf8fc",
+                        "on-error": "#ffffff",
+                        "on-surface-variant": "#44474e",
+                        "secondary-fixed": "#d8e3fa",
+                        "surface-container-high": "#e9e7eb",
+                        "on-primary-fixed-variant": "#364768",
+                        "surface-variant": "#e4e2e5",
+                        "on-tertiary-fixed-variant": "#5d4200",
+                        "surface-dim": "#dbd9dc",
+                        "primary-container": "#1a2b4b",
+                        "tertiary-fixed-dim": "#f7bd48",
+                        "on-primary-container": "#8293b8",
+                        "primary": "#031635",
+                        "error": "#ba1a1a",
+                        "surface-bright": "#fbf8fc",
+                        "on-surface": "#1b1b1e",
+                        "primary-fixed-dim": "#b6c6ef",
+                        "tertiary": "#211500",
+                        "on-tertiary-fixed": "#271900",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#efedf0",
+                        "surface": "#fbf8fc",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed": "#d8e2ff",
+                        "on-background": "#1b1b1e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "sm": "16px",
+                        "xl": "64px",
+                        "md": "24px",
+                        "lg": "40px",
+                        "gutter": "24px",
+                        "margin": "32px",
+                        "base": "4px",
+                        "xs": "8px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-xl": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "headline-xl": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "headline-lg": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            background-color: #f7fafc;
+            color: #1b1b1e;
+            font-family: 'Inter', sans-serif;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .sidebar-active {
+            background-color: rgba(3, 22, 53, 0.05);
+        }
+        .card-shadow {
+            border: 1px solid #E2E8F0;
+        }
+        .card-shadow:hover {
+            box-shadow: 0px 4px 12px rgba(26, 43, 75, 0.05);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-surface overflow-hidden">
+<!-- SIDEBAR -->
+<aside class="w-[280px] h-screen fixed left-0 top-0 bg-surface dark:bg-primary-container border-r border-outline-variant dark:border-outline flex flex-col justify-between py-md px-xs z-50">
+<div>
+<div class="px-sm mb-lg">
+<h1 class="font-headline-lg text-headline-lg font-bold text-primary dark:text-on-primary-container">LexDocx</h1>
+<p class="font-label-md text-label-md text-on-surface-variant opacity-70">Legal Enterprise</p>
+</div>
+<nav class="space-y-base">
+<a class="flex items-center gap-sm px-sm py-xs rounded-lg text-primary dark:text-primary-fixed font-bold border-r-4 border-primary dark:border-primary-fixed sidebar-active transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-body-md text-body-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded-lg text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low dark:hover:bg-primary-container transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">work</span>
+<span class="font-body-md text-body-md">Cases</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded-lg text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low dark:hover:bg-primary-container transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span class="font-body-md text-body-md">Billing</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded-lg text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low dark:hover:bg-primary-container transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">psychology</span>
+<span class="font-body-md text-body-md">AI Hub</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded-lg text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low dark:hover:bg-primary-container transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">calendar_today</span>
+<span class="font-body-md text-body-md">Calendar</span>
+</a>
+<a class="flex items-center gap-sm px-sm py-xs rounded-lg text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low dark:hover:bg-primary-container transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">video_chat</span>
+<span class="font-body-md text-body-md">Meeting Room</span>
+</a>
+</nav>
+</div>
+<div>
+<a class="flex items-center gap-sm px-sm py-xs rounded-lg text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low dark:hover:bg-primary-container transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-body-md text-body-md">Profile Settings</span>
+</a>
+</div>
+</aside>
+<!-- TOP BAR -->
+<header class="fixed top-0 left-[280px] right-0 h-16 z-40 bg-surface dark:bg-primary border-b border-outline-variant dark:border-outline flex justify-between items-center px-gutter w-auto shadow-sm dark:shadow-none">
+<div class="flex items-center gap-lg">
+<h2 class="font-headline-md text-headline-md font-bold text-primary dark:text-on-primary-container">Master Dashboard</h2>
+<nav class="hidden md:flex items-center gap-md">
+<a class="font-label-md text-label-md text-primary dark:text-primary-fixed-dim border-b-2 border-primary dark:border-primary-fixed-dim pb-1" href="#">Summary</a>
+<a class="font-label-md text-label-md text-on-surface-variant dark:text-on-secondary-container hover:text-primary transition-all" href="#">Analytics</a>
+<a class="font-label-md text-label-md text-on-surface-variant dark:text-on-secondary-container hover:text-primary transition-all" href="#">Firm Health</a>
+</nav>
+</div>
+<div class="flex items-center gap-md">
+<!-- TIMER -->
+<div class="flex items-center gap-xs bg-primary-container/10 px-sm py-xs rounded-lg border border-primary/20" id="stopwatch">
+<span class="material-symbols-outlined text-primary scale-75" style="font-variation-settings: 'FILL' 1;">timer</span>
+<span class="font-label-md text-label-md text-primary" id="timer-display">00:45:12</span>
+<button class="bg-primary text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider hover:opacity-90 transition-opacity">Stop</button>
+</div>
+<div class="flex items-center gap-sm border-l border-outline-variant pl-md">
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all">search</button>
+<div class="relative">
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-all">notifications</button>
+<span class="absolute top-0 right-0 w-2 h-2 bg-error rounded-full border-2 border-surface"></span>
+</div>
+<img alt="User Profile" class="w-8 h-8 rounded-full border border-outline-variant" data-alt="A professional headshot of a middle-aged male corporate attorney with a confident expression, wearing a sharp charcoal grey suit and a crisp white shirt. The background is a blurred high-end law office with warm, soft lighting and mahogany wood textures. The visual style is polished, clean, and highly sophisticated, matching a premium legal software interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBv43YV7yUac2Iit22_qd9nfOF2RPFXhdQ7MWjJ0AUoU0KlFE_NQr6zcnAwqgUgIEL3Av7CFRiVqmdHvosqEeBYWav4V3vqRbH34LHiGEQR0h3oGqb8VVhsSqP0jJJFq9CZLIjWzOnXO6Z38Yqp9rDiOBuchDufHIUBbctJC7wEKs11ICUlx58BjErq-MCSd3snn40Hl9-Kro0IFdDuYg2qh_3FgoqhWVvAXk0UQJGmgyuuHPBi5p4pq57BQSAMHyhlNznqhMrHV2w5"/>
+</div>
+</div>
+</header>
+<!-- MAIN CONTENT -->
+<main class="ml-[280px] mt-16 p-gutter h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar">
+<!-- ANALYTIC CARDS GRID -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-md mb-md">
+<!-- Active Cases -->
+<div class="bg-surface-container-lowest p-md rounded-lg card-shadow flex flex-col justify-between">
+<div>
+<div class="flex justify-between items-start mb-xs">
+<p class="font-label-md text-label-md text-on-surface-variant">Active Cases</p>
+<span class="material-symbols-outlined text-primary/40">gavel</span>
+</div>
+<h3 class="font-headline-xl text-headline-xl text-primary">42</h3>
+</div>
+<div class="mt-md flex items-center gap-xs">
+<span class="text-error font-bold text-xs">8 Urgent</span>
+<div class="flex-grow bg-surface-container h-1 rounded-full overflow-hidden">
+<div class="bg-error h-full" style="width: 19%;"></div>
+</div>
+</div>
+</div>
+<!-- Total Billable Hours -->
+<div class="bg-surface-container-lowest p-md rounded-lg card-shadow flex flex-col justify-between">
+<div>
+<div class="flex justify-between items-start mb-xs">
+<p class="font-label-md text-label-md text-on-surface-variant">Billable Hours</p>
+<span class="material-symbols-outlined text-primary/40">schedule</span>
+</div>
+<h3 class="font-headline-xl text-headline-xl text-primary">164.5</h3>
+</div>
+<div class="mt-md flex items-center gap-xs">
+<span class="text-primary font-bold text-xs">+12% vs last month</span>
+</div>
+</div>
+<!-- Financial Health -->
+<div class="bg-surface-container-lowest p-md rounded-lg card-shadow flex flex-col justify-between">
+<div>
+<div class="flex justify-between items-start mb-xs">
+<p class="font-label-md text-label-md text-on-surface-variant">Capital Balance</p>
+<span class="material-symbols-outlined text-primary/40">account_balance</span>
+</div>
+<div class="space-y-xs">
+<div class="flex justify-between items-center">
+<span class="text-xs text-on-surface-variant">Operating</span>
+<span class="text-sm font-bold">$342k</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-xs text-on-surface-variant">Trust</span>
+<span class="text-sm font-bold text-secondary">$1.2M</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Critical Deadlines -->
+<div class="bg-primary p-md rounded-lg shadow-lg flex flex-col justify-between">
+<div class="text-on-primary">
+<div class="flex justify-between items-start mb-xs">
+<p class="font-label-md text-label-md opacity-70">Upcoming Deadlines</p>
+<span class="material-symbols-outlined opacity-70">event_busy</span>
+</div>
+<h3 class="font-headline-xl text-headline-xl">12</h3>
+</div>
+<div class="mt-md">
+<button class="w-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold py-2 rounded transition-colors">View All Actions</button>
+</div>
+</div>
+</div>
+<!-- BENTO LAYOUT: DEADLINES & NOTIFICATIONS -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-md">
+<!-- CRITICAL DEADLINES PANEL -->
+<section class="lg:col-span-7 bg-surface-container-lowest rounded-lg card-shadow">
+<div class="p-md border-b border-outline-variant flex justify-between items-center">
+<h4 class="font-headline-md text-headline-md text-primary">Critical Deadlines</h4>
+<button class="text-primary font-label-md text-label-md hover:underline">Full Calendar</button>
+</div>
+<div class="p-0">
+<table class="w-full text-left">
+<thead class="bg-surface-container-low">
+<tr>
+<th class="px-md py-sm font-label-md text-label-md text-on-surface-variant uppercase">Case / Matter</th>
+<th class="px-md py-sm font-label-md text-label-md text-on-surface-variant uppercase">Requirement</th>
+<th class="px-md py-sm font-label-md text-label-md text-on-surface-variant uppercase text-right">Deadline</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="px-md py-sm">
+<p class="font-body-md text-body-md text-primary font-bold">Matter #402</p>
+<p class="text-xs text-on-surface-variant">Estate Planning - Henderson</p>
+</td>
+<td class="px-md py-sm">
+<div class="flex items-center gap-xs">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+<span class="text-sm">Final Witness Signatures</span>
+</div>
+</td>
+<td class="px-md py-sm text-right">
+<span class="bg-error-container text-on-error-container px-xs py-1 rounded text-xs font-bold uppercase">Today</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="px-md py-sm">
+<p class="font-body-md text-body-md text-primary font-bold">Matter #118</p>
+<p class="text-xs text-on-surface-variant">M&amp;A Acquisition - TechCorp</p>
+</td>
+<td class="px-md py-sm">
+<div class="flex items-center gap-xs">
+<span class="w-2 h-2 rounded-full bg-tertiary-fixed-dim"></span>
+<span class="text-sm">Escrow Fund Verification</span>
+</div>
+</td>
+<td class="px-md py-sm text-right font-bold text-sm">Tomorrow</td>
+</tr>
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="px-md py-sm">
+<p class="font-body-md text-body-md text-primary font-bold">Matter #882</p>
+<p class="text-xs text-on-surface-variant">Civil Litigation - Miller vs. City</p>
+</td>
+<td class="px-md py-sm">
+<div class="flex items-center gap-xs">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="text-sm">Discovery Document Filing</span>
+</div>
+</td>
+<td class="px-md py-sm text-right text-on-surface-variant text-sm">Oct 24, 2023</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- NOTIFICATION QUEUE -->
+<section class="lg:col-span-5 flex flex-col gap-md">
+<div class="bg-surface-container-lowest rounded-lg card-shadow flex-grow flex flex-col">
+<div class="p-md border-b border-outline-variant">
+<h4 class="font-headline-md text-headline-md text-primary">Automated Dispatch Log</h4>
+</div>
+<div class="p-md space-y-md overflow-y-auto max-h-[400px] custom-scrollbar">
+<div class="flex gap-sm p-sm rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container transition-all">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-secondary-container scale-75">mail</span>
+</div>
+<div class="flex-grow">
+<p class="text-xs text-on-surface-variant mb-1">Matter #402 • 14:22</p>
+<p class="text-sm font-bold text-primary">Transactional Email Sent</p>
+<p class="text-sm text-secondary">Engagement Letter - Matter #402 dispatched to c.henderson@email.com</p>
+</div>
+</div>
+<div class="flex gap-sm p-sm rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container transition-all">
+<div class="w-10 h-10 rounded-full bg-tertiary-fixed-dim/20 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-tertiary-container scale-75">description</span>
+</div>
+<div class="flex-grow">
+<p class="text-xs text-on-surface-variant mb-1">Matter #118 • 12:05</p>
+<p class="text-sm font-bold text-primary">Document AI Analysis Complete</p>
+<p class="text-sm text-secondary">TechCorp Purchase Agreement scanned for 12 liability clauses.</p>
+</div>
+</div>
+<div class="flex gap-sm p-sm rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container transition-all">
+<div class="w-10 h-10 rounded-full bg-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-error-container scale-75">priority_high</span>
+</div>
+<div class="flex-grow">
+<p class="text-xs text-on-surface-variant mb-1">System • 09:30</p>
+<p class="text-sm font-bold text-error">Unpaid Invoice Alert</p>
+<p class="text-sm text-secondary">Invoice INV-2023-098 for Matter #331 is 15 days overdue.</p>
+</div>
+</div>
+</div>
+<div class="p-sm bg-surface-container-low text-center rounded-b-lg">
+<button class="text-xs font-bold text-primary hover:opacity-70">View System Logs</button>
+</div>
+</div>
+<!-- QUICK ACTIONS AREA -->
+<div class="grid grid-cols-2 gap-md">
+<button class="flex flex-col items-center justify-center gap-xs p-md bg-white border border-outline-variant rounded-lg hover:border-primary transition-all group">
+<span class="material-symbols-outlined text-primary group-hover:scale-110 transition-transform">add_circle</span>
+<span class="font-label-md text-label-md text-primary">New Matter</span>
+</button>
+<button class="flex flex-col items-center justify-center gap-xs p-md bg-white border border-outline-variant rounded-lg hover:border-primary transition-all group">
+<span class="material-symbols-outlined text-primary group-hover:scale-110 transition-transform">upload_file</span>
+<span class="font-label-md text-label-md text-primary">Ingest Docs</span>
+</button>
+</div>
+</section>
+</div>
+</main>
+<script>
+        // Micro-interaction for the Billable Stopwatch
+        let seconds = 2712; // Starting at 00:45:12
+        const display = document.getElementById('timer-display');
+        
+        setInterval(() => {
+            seconds++;
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            display.textContent = 
+                `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }, 1000);
+
+        // Sidebar active state logic (simplified for prototype)
+        const navItems = document.querySelectorAll('aside nav a');
+        navItems.forEach(item => {
+            item.addEventListener('click', (e) => {
+                navItems.forEach(i => {
+                    i.classList.remove('text-primary', 'dark:text-primary-fixed', 'font-bold', 'border-r-4', 'border-primary', 'sidebar-active');
+                    i.classList.add('text-secondary', 'dark:text-on-secondary-fixed-variant');
+                });
+                item.classList.add('text-primary', 'dark:text-primary-fixed', 'font-bold', 'border-r-4', 'border-primary', 'sidebar-active');
+                item.classList.remove('text-secondary', 'dark:text-on-secondary-fixed-variant');
+            });
+        });
+    </script>
+</body></html>

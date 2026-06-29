@@ -1,0 +1,346 @@
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #fbf8fc;
+      margin: 0;
+      overflow: hidden;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .video-mesh-overlay {
+      background-image: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.5);
+    }
+  </style>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-on-surface": "#f2f0f3",
+            "error-container": "#ffdad6",
+            "on-tertiary-container": "#bd8a12",
+            "on-secondary": "#ffffff",
+            "inverse-surface": "#303033",
+            "on-tertiary": "#ffffff",
+            "surface-container-highest": "#e4e2e5",
+            "inverse-primary": "#b6c6ef",
+            "on-secondary-fixed-variant": "#3c475a",
+            "on-primary": "#ffffff",
+            "tertiary-container": "#3b2800",
+            "tertiary-fixed": "#ffdea6",
+            "surface-container-low": "#f5f3f6",
+            "on-primary-fixed": "#081b3a",
+            "on-secondary-container": "#586377",
+            "outline": "#75777f",
+            "outline-variant": "#c5c6cf",
+            "secondary": "#545f72",
+            "on-secondary-fixed": "#111c2c",
+            "secondary-fixed-dim": "#bcc7dd",
+            "surface-tint": "#4e5e81",
+            "secondary-container": "#d5e0f7",
+            "background": "#fbf8fc",
+            "on-error": "#ffffff",
+            "on-surface-variant": "#44474e",
+            "secondary-fixed": "#d8e3fa",
+            "surface-container-high": "#e9e7eb",
+            "on-primary-fixed-variant": "#364768",
+            "surface-variant": "#e4e2e5",
+            "on-tertiary-fixed-variant": "#5d4200",
+            "surface-dim": "#dbd9dc",
+            "primary-container": "#1a2b4b",
+            "tertiary-fixed-dim": "#f7bd48",
+            "on-primary-container": "#8293b8",
+            "primary": "#031635",
+            "error": "#ba1a1a",
+            "surface-bright": "#fbf8fc",
+            "on-surface": "#1b1b1e",
+            "primary-fixed-dim": "#b6c6ef",
+            "tertiary": "#211500",
+            "on-tertiary-fixed": "#271900",
+            "on-error-container": "#93000a",
+            "surface-container": "#efedf0",
+            "surface": "#fbf8fc",
+            "surface-container-lowest": "#ffffff",
+            "primary-fixed": "#d8e2ff",
+            "on-background": "#1b1b1e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "sm": "16px",
+            "xl": "64px",
+            "md": "24px",
+            "lg": "40px",
+            "gutter": "24px",
+            "margin": "32px",
+            "base": "4px",
+            "xs": "8px"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-xl": ["Inter"],
+            "headline-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "display-lg": ["Inter"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+            "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+            "headline-xl": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+            "headline-lg": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+            "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+            "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+            "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}]
+          }
+        },
+      },
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface">
+<!-- Side Navigation Bar (Shared Component Implementation) -->
+<aside class="w-[280px] h-screen fixed left-0 top-0 bg-surface dark:bg-primary-container border-r border-outline-variant dark:border-outline flex flex-col justify-between py-md px-xs z-[60]">
+<div class="flex flex-col gap-xs">
+<div class="px-md py-xs mb-md">
+<h1 class="font-headline-lg text-headline-lg font-bold text-primary dark:text-on-primary-container">LexDocx</h1>
+<p class="font-label-md text-label-md text-secondary opacity-70">Legal Enterprise</p>
+</div>
+<nav class="flex flex-col gap-1">
+<a class="flex items-center gap-sm px-md py-sm rounded transition-colors duration-200 text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-body-md text-body-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-sm px-md py-sm rounded transition-colors duration-200 text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low" href="#">
+<span class="material-symbols-outlined" data-icon="work">work</span>
+<span class="font-body-md text-body-md">Cases</span>
+</a>
+<a class="flex items-center gap-sm px-md py-sm rounded transition-colors duration-200 text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span class="font-body-md text-body-md">Billing</span>
+</a>
+<a class="flex items-center gap-sm px-md py-sm rounded transition-colors duration-200 text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low" href="#">
+<span class="material-symbols-outlined" data-icon="psychology">psychology</span>
+<span class="font-body-md text-body-md">AI Hub</span>
+</a>
+<a class="flex items-center gap-sm px-md py-sm rounded transition-colors duration-200 text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed hover:bg-surface-container-low" href="#">
+<span class="material-symbols-outlined" data-icon="calendar_today">calendar_today</span>
+<span class="font-body-md text-body-md">Calendar</span>
+</a>
+<!-- ACTIVE TAB: Meeting Room -->
+<a class="flex items-center gap-sm px-md py-sm rounded transition-colors duration-200 text-primary dark:text-primary-fixed font-bold border-r-4 border-primary dark:border-primary-fixed bg-surface-container-low" href="#">
+<span class="material-symbols-outlined" data-icon="video_chat">video_chat</span>
+<span class="font-body-md text-body-md">Meeting Room</span>
+</a>
+</nav>
+</div>
+<div class="px-md py-sm">
+<a class="flex items-center gap-sm px-md py-sm rounded text-secondary dark:text-on-secondary-fixed-variant hover:text-primary dark:hover:text-primary-fixed" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-body-md text-body-md">Profile Settings</span>
+</a>
+</div>
+</aside>
+<!-- Top Navigation Bar (Shared Component Implementation) -->
+<header class="fixed top-0 left-[280px] right-0 h-16 z-50 bg-surface dark:bg-primary border-b border-outline-variant dark:border-outline shadow-sm dark:shadow-none flex justify-between items-center px-gutter w-full">
+<div class="flex items-center gap-lg">
+<span class="font-headline-md text-headline-md font-bold text-primary dark:text-on-primary-container">Meeting Room</span>
+<nav class="hidden md:flex gap-md">
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Documents</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-all" href="#">Participants</a>
+<a class="font-label-md text-label-md text-primary border-b-2 border-primary pb-1" href="#">Live Feed</a>
+</nav>
+</div>
+<div class="flex items-center gap-md">
+<div class="flex items-center gap-sm bg-error-container text-on-error-container px-sm py-xs rounded-full">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">lock</span>
+<span class="font-label-md text-[10px] uppercase tracking-wider">End-to-End Encrypted</span>
+</div>
+<button class="bg-primary text-on-primary px-md py-xs rounded-lg font-label-md hover:opacity-90 transition-opacity">
+        Start Timer
+      </button>
+<div class="flex items-center gap-xs">
+<button class="p-xs text-on-surface-variant hover:text-primary"><span class="material-symbols-outlined" data-icon="notifications">notifications</span></button>
+<button class="p-xs text-on-surface-variant hover:text-primary"><span class="material-symbols-outlined" data-icon="search">search</span></button>
+</div>
+<img alt="User Profile" class="w-8 h-8 rounded-full border border-outline-variant" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCXksuaBItxKWayuXpjG1sw65wzmxX7z9QR9BCZLKwTyrPGBpWawQ0zVG81buANJLqK7jn_r3DHdWMpAzMe8DetLay87OUs8LXjx1OV0LONT6DjHY5wFvb6m2Q-iNSMne0m0AV0LZpk--ErfeE3ZKzwnZM6TMOSsMTXXX_FvOUn40w45bws-nFZqhRmEhWZGNDzVGxvNRTDmtW15ODXYHyt7PGmSMaBJ8F1CqCNioLF4xoXgTSY4mQrPaZkGzcGb2O1SxJbEA_PLEis"/>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="ml-[280px] pt-16 h-screen flex overflow-hidden">
+<!-- Left Section: Video and Controls -->
+<section class="flex-1 flex flex-col p-md bg-[#F7FAFC] relative">
+<!-- Communication Frame -->
+<div class="flex-1 relative rounded-xl overflow-hidden shadow-sm border border-outline-variant bg-primary-container group">
+<!-- Main Video Feed -->
+<img class="w-full h-full object-cover" data-alt="A high-definition professional webcam feed showing a legal professional in a modern, glass-walled office environment with soft morning light. The office is minimalist with sleek dark wood furniture and law books in the background. The visual style is premium and cinematic, utilizing a color palette of deep navy and soft greys. The mood is authoritative and focused, suggesting an elite legal workspace." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAawCcUtTnTOenfFh4ESvHUOdh-_J8sL1GrgqkRF9hew8lH4dqGb8UGXUFsKweWngN0a2W0tz2EjOy5gIweVKV7nVr5KdmTqR_gMrvIzMu8-rM-53WXpmcF6U7sRRq8wEkrBe0hEAdHb9TIJtiAf7_coitNKBe8x6JdMvpq-PYzp51a6_o7dM2l5DQz6k1vqG4PeOYbyAPLzQjpOIgois4vgtJYcfF_JhvdJVkwEecfOD8mitC-P-b8ND0rjsOJJF1yNOAZsf8k-huZ"/>
+<!-- Overlay HUD -->
+<div class="absolute inset-0 video-mesh-overlay pointer-events-none"></div>
+<!-- Top Info Overlay -->
+<div class="absolute top-md left-md flex items-center gap-sm">
+<div class="bg-primary/80 backdrop-blur-md text-on-primary px-sm py-xs rounded flex items-center gap-xs">
+<span class="w-2 h-2 rounded-full bg-error animate-pulse"></span>
+<span class="font-label-md">REC 00:42:15</span>
+</div>
+<div class="bg-surface/80 backdrop-blur-md text-primary px-sm py-xs rounded font-label-md border border-outline-variant/30">
+            Matter: Case #882-Alpha
+          </div>
+</div>
+<!-- Participant Thumbnails -->
+<div class="absolute top-md right-md flex flex-col gap-xs">
+<div class="w-40 aspect-video rounded-lg border-2 border-primary-fixed shadow-lg overflow-hidden relative">
+<img class="w-full h-full object-cover" data-alt="A small inset video thumbnail showing a client participating in a professional virtual meeting from a bright, upscale residential study. The lighting is warm and natural, creating a sense of trust and personal connection. The background shows a refined interior with minimalist decor and subtle warm tones, consistent with a high-end corporate lifestyle aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkPYWsVyRXf1s6spfoCFASxMYe-HZYwiCWuVfgN9VKc9uvWistdJk1f65iejsmAwTcfIXvv0WzA6HG3Ke-_ADsknOziSOaH6ANjlVBTdB_9eJlywYRCGAXlXfoY8zOFoMjU6uZJUNgBq1vU_NM7qGvFqtMB3-E_BiRGyt5gOUkMnd5MxuFtUN1tfgK6xUf1uS8sOq9Lsf68jQFSjD_SqYz_L7JrFRobwmYykJZRuMHe55yAPTQWqXxUvxFvSgN8Mih_h_vVmgUZMgP"/>
+<div class="absolute bottom-xs left-xs bg-black/50 px-1 rounded text-[10px] text-white">Client</div>
+</div>
+<div class="w-40 aspect-video rounded-lg border border-outline-variant shadow-lg overflow-hidden bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-secondary" data-icon="account_circle">account_circle</span>
+<div class="absolute bottom-xs left-xs bg-black/50 px-1 rounded text-[10px] text-white">Witness B.</div>
+</div>
+</div>
+<!-- High-Fidelity Control Bar -->
+<div class="absolute bottom-md left-1/2 -translate-x-1/2 flex items-center gap-md px-lg py-sm bg-primary/95 backdrop-blur-xl rounded-full shadow-xl border border-on-primary-container/20">
+<button class="w-12 h-12 rounded-full flex items-center justify-center bg-secondary-container text-on-secondary-container hover:bg-on-secondary-container hover:text-secondary-container transition-all">
+<span class="material-symbols-outlined" data-icon="mic">mic</span>
+</button>
+<button class="w-12 h-12 rounded-full flex items-center justify-center bg-secondary-container text-on-secondary-container hover:bg-on-secondary-container hover:text-secondary-container transition-all">
+<span class="material-symbols-outlined" data-icon="videocam">videocam</span>
+</button>
+<button class="w-12 h-12 rounded-full flex items-center justify-center bg-secondary-container text-on-secondary-container hover:bg-on-secondary-container hover:text-secondary-container transition-all">
+<span class="material-symbols-outlined" data-icon="screen_share">screen_share</span>
+</button>
+<button class="w-12 h-12 rounded-full flex items-center justify-center bg-secondary-container text-on-secondary-container hover:bg-on-secondary-container hover:text-secondary-container transition-all">
+<span class="material-symbols-outlined" data-icon="more_horiz">more_horiz</span>
+</button>
+<div class="w-px h-8 bg-on-primary-container/30 mx-xs"></div>
+<button class="w-12 h-12 rounded-full flex items-center justify-center bg-error text-on-error hover:scale-105 transition-transform">
+<span class="material-symbols-outlined" data-icon="call_end">call_end</span>
+</button>
+</div>
+</div>
+<!-- Bottom Widget: Invitation Dispatcher -->
+<div class="mt-md h-[140px] glass-panel rounded-xl p-md flex items-center justify-between">
+<div class="max-w-xl">
+<div class="flex items-center gap-xs text-primary mb-xs">
+<span class="material-symbols-outlined" data-icon="key">key</span>
+<h3 class="font-headline-md text-headline-md">Invitation Dispatcher</h3>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Securely generate ephemeral session keys and broadcast encrypted invites to all case participants. 
+            Background process ensures 256-bit RSA key rotation for this specific meeting instance.
+          </p>
+</div>
+<button class="flex items-center gap-sm bg-primary text-on-primary px-xl py-md rounded-lg font-headline-md hover:bg-primary-container transition-all active:scale-[0.98]" id="inviteBtn" onclick="dispatchInvites()">
+<span class="material-symbols-outlined" data-icon="mail">mail</span>
+          Launch &amp; Email Invites
+        </button>
+</div>
+</section>
+<!-- Right Sidebar: Slide-out Chat Panel -->
+<aside class="w-[360px] border-l border-outline-variant bg-surface flex flex-col">
+<div class="p-md border-b border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary" data-icon="chat">chat</span>
+<span class="font-headline-md text-headline-md">Case Chat</span>
+</div>
+<span class="bg-primary-fixed text-on-primary-fixed px-2 py-0.5 rounded text-[10px] font-bold uppercase">Private</span>
+</div>
+<!-- Chat History -->
+<div class="flex-1 overflow-y-auto p-md space-y-md">
+<!-- Message 1 -->
+<div class="flex flex-col gap-xs">
+<div class="flex justify-between items-baseline">
+<span class="font-label-md text-primary">System</span>
+<span class="text-[10px] text-on-surface-variant opacity-60">14:02</span>
+</div>
+<div class="bg-surface-container-low p-sm rounded-lg border border-outline-variant/30 italic text-on-surface-variant text-body-sm">
+            Encryption tunnel established. Participant 'Lead Counsel' joined.
+          </div>
+</div>
+<!-- Message 2 -->
+<div class="flex flex-col gap-xs items-end">
+<div class="flex justify-between items-baseline w-full">
+<span class="text-[10px] text-on-surface-variant opacity-60">14:05</span>
+<span class="font-label-md text-primary">Me</span>
+</div>
+<div class="bg-primary text-on-primary p-sm rounded-lg shadow-sm text-body-sm max-w-[85%]">
+            Good afternoon. Have we received the supplemental discovery documents for today's review?
+          </div>
+</div>
+<!-- Message 3 -->
+<div class="flex flex-col gap-xs">
+<div class="flex justify-between items-baseline">
+<span class="font-label-md text-secondary">A. Jenkins (Clerk)</span>
+<span class="text-[10px] text-on-surface-variant opacity-60">14:06</span>
+</div>
+<div class="bg-surface-container-highest p-sm rounded-lg border border-outline-variant/50 text-on-surface text-body-sm max-w-[85%]">
+            Yes, they are uploaded in the 'Documents' tab. I am sharing my screen to the timeline view now.
+          </div>
+</div>
+</div>
+<!-- Chat Input -->
+<div class="p-md border-t border-outline-variant bg-surface-container-lowest">
+<div class="relative">
+<textarea class="w-full bg-surface border border-outline-variant rounded-lg p-sm pr-12 focus:ring-2 focus:ring-primary focus:border-transparent resize-none text-body-sm" placeholder="Send a secure message..." rows="2"></textarea>
+<button class="absolute bottom-sm right-sm text-primary hover:scale-110 transition-transform">
+<span class="material-symbols-outlined" data-icon="send">send</span>
+</button>
+</div>
+<div class="mt-xs flex items-center gap-xs opacity-60">
+<span class="material-symbols-outlined text-[14px]" data-icon="security">security</span>
+<span class="text-[10px] uppercase font-bold tracking-tighter">Messages are not logged beyond session</span>
+</div>
+</div>
+</aside>
+</main>
+<script>
+    function dispatchInvites() {
+      const btn = document.getElementById('inviteBtn');
+      const originalContent = btn.innerHTML;
+      
+      btn.disabled = true;
+      btn.innerHTML = `
+        <span class="material-symbols-outlined animate-spin" data-icon="sync">sync</span>
+        Generating Keys...
+      `;
+      btn.classList.add('opacity-80', 'cursor-not-allowed');
+
+      setTimeout(() => {
+        btn.innerHTML = `
+          <span class="material-symbols-outlined" data-icon="check_circle">check_circle</span>
+          Invites Dispatched
+        `;
+        btn.classList.remove('bg-primary');
+        btn.classList.add('bg-on-tertiary-container');
+        
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.innerHTML = originalContent;
+          btn.classList.remove('bg-on-tertiary-container', 'opacity-80', 'cursor-not-allowed');
+          btn.classList.add('bg-primary');
+        }, 3000);
+      }, 2000);
+    }
+  </script>
+</body></html>
