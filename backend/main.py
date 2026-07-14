@@ -1,6 +1,13 @@
 import os
+import sys
 import logging
 from contextlib import asynccontextmanager
+
+# Make sure `core`, `routers`, `services`, `workers` etc. are resolvable
+# whether uvicorn is launched from the repo root or from backend/
+_backend_dir = os.path.dirname(os.path.abspath(__file__))
+if _backend_dir not in sys.path:
+    sys.path.insert(0, _backend_dir)
 
 from fastapi import FastAPI, Request, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +30,10 @@ from routers.clauses import router as clauses_router
 from routers.cause_list import router as cause_list_router
 from routers.diligence import router as diligence_router
 from routers.legal_research import router as legal_research_router
+from routers.contracts_drafting import router as contracts_drafting_router
+from routers.contract_management import router as contract_management_router
+from routers.court_intelligence import router as court_intelligence_router
+
 
 # Initialize structured logging
 setup_structured_logging()
@@ -134,6 +145,10 @@ app.include_router(matters_router)
 app.include_router(cause_list_router)
 app.include_router(diligence_router)
 app.include_router(legal_research_router)
+app.include_router(contracts_drafting_router)
+app.include_router(contract_management_router)
+app.include_router(court_intelligence_router)
+
 
 
 @app.get("/")
@@ -143,6 +158,51 @@ async def root():
         "status": "online",
         "version": "1.0.0",
         "docs_url": "/docs"
+    }
+
+
+@app.get("/mock/api/cause-list")
+async def mock_cause_list(
+    state_code: str,
+    advocate_name: str,
+    date: str,
+    api_key: str = "",
+    district_code: str = None
+):
+    """Mock endpoint to simulate eCourts API cause list responses."""
+    return {
+        "listings": [
+            {
+                "serial_number": 1,
+                "court_room_number": "Court 12",
+                "presiding_judge": "Hon'ble Mr. Justice Amit Sharma",
+                "item_number": "1",
+                "case_category": "Criminal",
+                "petitioner": "RAJ KUMAR @ RAJU",
+                "respondent": "STATE NCT OF DELHI",
+                "raw_case_number": "BAIL APPLN.-403/2026"
+            },
+            {
+                "serial_number": 2,
+                "court_room_number": "Court 12",
+                "presiding_judge": "Hon'ble Mr. Justice Amit Sharma",
+                "item_number": "2",
+                "case_category": "Civil",
+                "petitioner": "M/S MANSAN BUILDERS PRIVATE LIMITED",
+                "respondent": "UNION OF INDIA & ANR.",
+                "raw_case_number": "W.P.(C)-8118/2026"
+            },
+            {
+                "serial_number": 3,
+                "court_room_number": "Court 15",
+                "presiding_judge": "Hon'ble Ms. Justice Bina Gupta",
+                "item_number": "5",
+                "case_category": "Contempt",
+                "petitioner": "JASMINE BUILDMART PRIVATE LIMITED",
+                "respondent": "UNION OF INDIA",
+                "raw_case_number": "CONT.CAS(C)-99/2026"
+            }
+        ]
     }
 
 

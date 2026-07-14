@@ -19,7 +19,7 @@ import {
   Layers, GitCompare, Landmark, CheckSquare, FileDown, User, Calendar, MessageSquare, Trash2
 } from 'lucide-react';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 interface UploadingFilesMap {
   [key: string]: number;

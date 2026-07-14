@@ -97,10 +97,13 @@ interface DocumentStatus {
 
 const getBackendUrl = () => {
   if (typeof window !== "undefined") {
-    const host = window.location.hostname || "localhost";
+    let host = window.location.hostname || "127.0.0.1";
+    if (host === "localhost") {
+      host = "127.0.0.1";
+    }
     return `http://${host}:8000`;
   }
-  return "http://localhost:8000";
+  return "http://127.0.0.1:8000";
 };
 // Always call getBackendUrl() inline — never cache as module-level constant
 // to avoid SSR/hydration mismatches

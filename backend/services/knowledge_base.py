@@ -18,7 +18,7 @@ from models.legal_research import (
 
 logger = logging.getLogger("lexdocx.services.knowledge_base")
 
-GROQ_API_KEY = "gsk_YOUR_GROQ_API_KEY_HERE"
+from core.config import GROQ_API_KEY
 MODEL = "llama-3.3-70b-versatile"
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
 
@@ -470,6 +470,47 @@ def build_or_load_vector_store():
 
         index_path = os.path.join(os.path.dirname(__file__), "..", "faiss_index")
         embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+
+        # Check for new guidelines folder in the workspace root
+        workspace_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        knowledge_dir = os.path.join(workspace_root, "contract_review knowledge")
+
+        if os.path.exists(knowledge_dir) and os.path.isdir(knowledge_dir):
+            rebuild = False
+            if not os.path.exists(index_path) or not os.listdir(index_path):
+                rebuild = True
+            else:
+                # Compare mod times of txt files vs index files
+                index_mtime = max(os.path.getmtime(os.path.join(index_path, f)) for f in os.listdir(index_path))
+                for f in os.listdir(knowledge_dir):
+                    if f.endswith(".txt"):
+                        fpath = os.path.join(knowledge_dir, f)
+                        if os.path.getmtime(fpath) > index_mtime:
+                            rebuild = True
+                            break
+            
+            if rebuild:
+                logger.info("Rebuilding FAISS vector store from contract_review knowledge directory...")
+                from langchain.text_splitter import RecursiveCharacterTextSplitter
+                from langchain_community.docstore.document import Document
+                docs = []
+                for fname in os.listdir(knowledge_dir):
+                    if fname.endswith(".txt"):
+                        fpath = os.path.join(knowledge_dir, fname)
+                        try:
+                            with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                content = f.read()
+                            splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
+                            for chunk in splitter.split_text(content):
+                                docs.append(Document(page_content=chunk, metadata={"source": fname}))
+                        except Exception as read_err:
+                            logger.error(f"Error reading {fname}: {read_err}")
+                
+                if docs:
+                    store = FAISS.from_documents(docs, embeddings)
+                    os.makedirs(index_path, exist_ok=True)
+                    store.save_local(index_path)
+                    return store
 
         if os.path.exists(index_path) and os.listdir(index_path):
             return FAISS.load_local(index_path, embeddings, allow_dangerous_deserialization=True)

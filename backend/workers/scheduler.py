@@ -99,6 +99,68 @@ async def start_scheduler():
         replace_existing=True
     )
     logger.info("Registered nightly research KB+analytics job at 02:00 IST.")
+
+    # Register daily renewal reminders job (9:00 AM IST)
+    scheduler.add_job(
+        daily_renewal_reminders_job,
+        trigger=CronTrigger(hour=9, minute=0, timezone=kolkata_tz),
+        id="daily_renewal_reminders",
+        name="Daily Contract Renewal Reminders",
+        max_instances=1,
+        misfire_grace_time=3600,
+        replace_existing=True
+    )
+    logger.info("Registered daily renewal reminders job at 09:00 IST.")
+
+    # Register daily analytics snapshot job (midnight IST)
+    scheduler.add_job(
+        daily_analytics_snapshot_job,
+        trigger=CronTrigger(hour=0, minute=0, timezone=kolkata_tz),
+        id="daily_analytics_snapshot",
+        name="Daily CLM Analytics Snapshot & Expirations Check",
+        max_instances=1,
+        misfire_grace_time=3600,
+        replace_existing=True
+    )
+    logger.info("Registered daily analytics snapshot job at 00:00 IST.")
+
+    # ── Court Intelligence Pipeline Jobs ──────────────────────────────────
+
+    # 6:00 AM IST – Download all court cause lists via Celery
+    scheduler.add_job(
+        _court_sync_job,
+        trigger=CronTrigger(hour=6, minute=0, timezone=kolkata_tz),
+        id="court_daily_sync",
+        name="Court Intelligence – Daily Cause List Sync",
+        max_instances=1,
+        misfire_grace_time=1800,
+        replace_existing=True,
+    )
+    logger.info("Registered court daily sync job at 06:00 IST.")
+
+    # 7:00 AM IST – Send hearing alerts for today
+    scheduler.add_job(
+        _court_hearing_alerts_job,
+        trigger=CronTrigger(hour=7, minute=0, timezone=kolkata_tz),
+        id="court_hearing_alerts",
+        name="Court Intelligence – Morning Hearing Alerts",
+        max_instances=1,
+        misfire_grace_time=1800,
+        replace_existing=True,
+    )
+    logger.info("Registered court hearing alerts job at 07:00 IST.")
+
+    # 1:00 AM IST – Refresh AI case intelligence for recently active cases
+    scheduler.add_job(
+        _court_intelligence_refresh_job,
+        trigger=CronTrigger(hour=1, minute=0, timezone=kolkata_tz),
+        id="court_intelligence_refresh",
+        name="Court Intelligence – Nightly AI Intelligence Refresh",
+        max_instances=1,
+        misfire_grace_time=3600,
+        replace_existing=True,
+    )
+    logger.info("Registered court intelligence refresh job at 01:00 IST.")
     
     # Get and log next run time
     job = scheduler.get_job("daily_cause_list_sync")
@@ -265,3 +327,156 @@ async def trigger_manual_sync(user_id: Union[uuid.UUID, str], target_date: Optio
     )
     
     return sync_run
+
+
+async def daily_renewal_reminders_job():
+    """Daily cron job to check trackers and send contract renewal reminders."""
+    logger.info("Starting daily contract renewal reminders job...")
+    try:
+        async with async_session() as db:
+            from services.contract_management import ContractManagementService
+            res = await ContractManagementService.run_renewal_reminders(db)
+            logger.info(f"Daily renewal reminders job completed. Result: {res}")
+    except Exception as e:
+        logger.error(f"Daily renewal reminders job failed: {e}", exc_info=True)
+
+
+async def daily_analytics_snapshot_job():
+    """Daily cron job to compute analytics snapshot and check for expired contracts."""
+    logger.info("Starting daily CLM analytics snapshot & expirations check job...")
+    try:
+        today = date.today()
+        async with async_session() as db:
+            from services.contract_management import ContractManagementService
+            from models.contracts import Contract, DraftingContractStatus
+            from sqlalchemy import select, update
+            
+            # 1. Compute analytics snapshot
+            analytics = await ContractManagementService.compute_analytics(db)
+            logger.info(f"Daily CLM analytics snapshot aggregated for {today}: {analytics.id}")
+            
+            # 2. Check for contracts expiring today
+            stmt = select(Contract).where(
+                and_(
+                    Contract.expiry_date == today,
+                    Contract.status != DraftingContractStatus.Expired,
+                    Contract.status != DraftingContractStatus.Terminated,
+                    Contract.status != DraftingContractStatus.Archived
+                )
+            )
+            expiring_today = (await db.execute(stmt)).scalars().all()
+            
+            if expiring_today:
+                logger.info(f"Found {len(expiring_today)} contracts expiring today. Updating status and notifying.")
+                
+                # Fetch Admin emails
+                from models.clm import User
+                admin_q = select(User).where(User.role == "ADMIN")
+                admins = (await db.execute(admin_q)).scalars().all()
+                admin_emails = [admin.email for admin in admins if admin.email]
+                
+                from services.notifications import NotificationService
+                notifier = NotificationService()
+                import asyncio
+                loop = asyncio.get_event_loop()
+                
+                for contract in expiring_today:
+                    contract.status = DraftingContractStatus.Expired
+                    
+                    # Prepare recipients
+                    recipients = list(admin_emails)
+                    if contract.assigned_to:
+                        assignee_q = select(User).where(User.id == contract.assigned_to)
+                        assignee = (await db.execute(assignee_q)).scalar_one_or_none()
+                        if assignee and assignee.email and assignee.email not in recipients:
+                            recipients.append(assignee.email)
+                            
+                    if recipients:
+                        subject = f"[EXPIRED] Contract Expired Today — {contract.title}"
+                        html_body = f"""
+                        <html>
+                            <body style="font-family: Arial, sans-serif; color: #1b1b1e; line-height: 1.6;">
+                                <h2 style="color: #d9383a;">Contract Expired Notice</h2>
+                                <p>The following contract has reached its expiration date and its status has been updated to <b>Expired</b>:</p>
+                                <div style="background-color: #f5f3f6; border-left: 4px solid #d9383a; padding: 15px; margin: 15px 0;">
+                                    <p style="margin: 4px 0;"><b>Title:</b> {contract.title}</p>
+                                    <p style="margin: 4px 0;"><b>Contract Number:</b> {contract.contract_number}</p>
+                                    <p style="margin: 4px 0;"><b>Expiry Date:</b> {contract.expiry_date.strftime("%B %d, %Y")}</p>
+                                </div>
+                                <p><a href="http://localhost:3000/management/contracts/{str(contract.id)}" 
+                                       style="display: inline-block; background-color: #031635; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; font-weight: bold;">
+                                       View Contract Details
+                                    </a></p>
+                                <hr style="border: 0; border-top: 1px solid #e4e2e5; margin-top: 30px;">
+                                <p style="font-size: 11px; color: #75777f;">LexDocx CLM Automated Notifications Engine</p>
+                            </body>
+                        </html>
+                        """
+                        try:
+                            await loop.run_in_executor(None, notifier._send_email_sync, recipients, subject, html_body)
+                        except Exception as n_err:
+                            logger.error(f"Failed to send expiration notification for contract {contract.id}: {n_err}")
+                
+                await db.commit()
+                logger.info("Contracts marked expired and notified successfully.")
+            else:
+                logger.info("No contracts expiring today.")
+    except Exception as e:
+        logger.error(f"Daily analytics snapshot & expirations check failed: {e}", exc_info=True)
+
+
+# ─── Court Intelligence Pipeline APScheduler job functions ─────────────────
+
+async def _court_sync_job():
+    """APScheduler callback: triggers Celery sync_all_courts for today + tomorrow."""
+    logger.info("Court Intelligence: triggering daily sync via Celery...")
+    try:
+        from workers.court_tasks import sync_all_courts
+        import datetime as _dt
+        for delta in [0, 1]:  # Today and tomorrow
+            target = (_dt.date.today() + _dt.timedelta(days=delta)).isoformat()
+            sync_all_courts.apply_async(args=[target], queue="downloads")
+    except Exception as e:
+        logger.error(f"_court_sync_job failed: {e}", exc_info=True)
+
+
+async def _court_hearing_alerts_job():
+    """APScheduler callback: triggers Celery send_hearing_alerts for today."""
+    logger.info("Court Intelligence: dispatching hearing alerts via Celery...")
+    try:
+        from workers.court_tasks import send_hearing_alerts
+        import datetime as _dt
+        send_hearing_alerts.apply_async(
+            args=[_dt.date.today().isoformat()],
+            queue="notifications"
+        )
+    except Exception as e:
+        logger.error(f"_court_hearing_alerts_job failed: {e}", exc_info=True)
+
+
+async def _court_intelligence_refresh_job():
+    """APScheduler callback: refreshes CaseIntelligence for cases heard in last 7 days."""
+    logger.info("Court Intelligence: refreshing case intelligence via Celery...")
+    try:
+        from workers.court_tasks import generate_case_intelligence_task
+        from models.cause_list import Hearing, CourtCase
+        from sqlalchemy.future import select
+        import datetime as _dt
+
+        cutoff = _dt.date.today() - _dt.timedelta(days=7)
+        async with async_session() as db:
+            stmt = (
+                select(CourtCase.id)
+                .join(Hearing, Hearing.case_id == CourtCase.id)
+                .where(Hearing.hearing_date >= cutoff)
+                .distinct()
+            )
+            res = await db.execute(stmt)
+            case_ids = [str(row[0]) for row in res.all()]
+
+        for case_id in case_ids:
+            generate_case_intelligence_task.apply_async(args=[case_id], queue="ai")
+
+        logger.info(f"Court Intelligence: queued intelligence refresh for {len(case_ids)} cases.")
+    except Exception as e:
+        logger.error(f"_court_intelligence_refresh_job failed: {e}", exc_info=True)

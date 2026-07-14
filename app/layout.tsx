@@ -27,10 +27,10 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-surface text-on-surface min-h-screen flex" suppressHydrationWarning>
+      <body className="bg-surface text-on-surface h-screen overflow-hidden flex" suppressHydrationWarning>
         <Providers>
           <Sidebar />
-          <div className="flex-1">
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {children}
           </div>
         </Providers>

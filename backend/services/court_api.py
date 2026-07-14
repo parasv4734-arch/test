@@ -2,6 +2,7 @@ import os
 import asyncio
 import uuid
 import re
+import json
 from datetime import date, datetime
 from typing import List, Dict, Any, Optional
 from difflib import SequenceMatcher
@@ -44,6 +45,8 @@ class CourtAPIService:
             self.max_retries = int(retries_str)
         except ValueError:
             self.max_retries = 3
+
+        self._parsed_pdf_cache = {}
 
     async def fetch_cause_list(self, court_code: str, advocate_name: str, target_date: date, db: AsyncSession) -> List[Dict[str, Any]]:
         # Query CourtRegistry
@@ -139,13 +142,20 @@ class CourtAPIService:
     # ──────────────────────────────────────────────────────────────────────
     # INTERNAL HELPER: parse a raw PDF bytes into structured listings
     # ──────────────────────────────────────────────────────────────────────
-    def _parse_pdf_bytes(self, pdf_bytes: bytes, court_code: str) -> List[Dict[str, Any]]:
+    def _parse_pdf_bytes(self, pdf_bytes: bytes, court_code: str, list_type: str = "Main") -> List[Dict[str, Any]]:
         """
-        Parse a court cause-list PDF and extract case listings.
-        Returns a list of dicts with keys matching DailyCauseListSync fields.
-        Never returns hallucinated/default data – only what is actually found.
+        Parse a Supreme Court of India cause-list PDF using pdfplumber word-position data.
+
+        The PDF has 3 visible columns:
+          Col A (left ~0-40%):   SNo + Case No.
+          Col B (middle ~40-75%): Petitioner / Respondent
+          Col C (right ~75-100%): Petitioner/Respondent Advocate
+
+        We use word bounding boxes to reconstruct which column each word belongs to,
+        then group rows by y-position to reassemble logical lines.
         """
         import io
+
         try:
             import pdfplumber
             HAS_PDFPLUMBER = True
@@ -158,274 +168,636 @@ class CourtAPIService:
         except ImportError:
             HAS_PYPDF2 = False
 
-        pdf_text = ""
+        # ── Category patterns ──────────────────────────────────────────────────
+        CAT_PATTERNS = [
+            (r'\[BAIL\s+MATTERS\]', "Bail Matters"),
+            (r'BAIL\s+MATTERS', "Bail Matters"),
+            (r'\[FRESH[^\]]*CRIMINAL', "Fresh Criminal Matters"),
+            (r'\[FRESH[^\]]*CIVIL', "Fresh Civil Matters"),
+            (r'\[CRIMINAL\s+MATTERS\]', "Criminal Matters"),
+            (r'\[CIVIL\s+MATTERS\]', "Civil Matters"),
+            (r'REGULAR\s+HEARING', "Regular Hearing"),
+            (r'MISCELLANEOUS\s+HEARING', "Miscellaneous"),
+            (r'\[[^\]]*MATTERS\]', "Miscellaneous"),
+        ]
 
-        # Prefer pdfplumber for better text extraction
+        SKIP_RE = re.compile(
+            r'SUPREME COURT OF INDIA|IT WILL BE APPRECIATED|ON RECORD DO NOT SEEK|'
+            r'LISTED BEFORE ALL THE COURTS|PARTIAL COURT WORKING DAYS|'
+            r'HON.BLE MR\.|^\(TIME\s*:|^NOTE\s*:-|^SNo\.?\s+Case No\.|'
+            r'^Petitioner\s*/?.*Respondent|^Petitioner/Respondent\s+Advocate',
+            re.IGNORECASE
+        )
+        SUFFIX_RE = re.compile(r'^(I{1,3}V?|V?I{0,3}|X{1,3}|L?X{0,3})([-\u2013][A-Z])?$', re.IGNORECASE)
+        # SNo line: starts with 1-3 digits then space then a letter/bracket
+        SNO_RE = re.compile(r'^(\d{1,3})\s+([A-Z(\[].*)', re.IGNORECASE)
+
+        listings = []
+        court_room = "N/A"
+        presiding_judge = "N/A"
+        judges = []
+        current_category = "Miscellaneous"
+
+        # ─────────────────────────────────────────────────────────────────────
+        # PASS 1: pdfplumber word-position extraction (preferred)
+        # ─────────────────────────────────────────────────────────────────────
+        structured_lines = []  # list of {col_a, col_b, col_c, is_header, raw}
+
         if HAS_PDFPLUMBER:
             try:
                 import pdfplumber
                 with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
                     for page in pdf.pages:
+                        pw = page.width  # full page width
+                        # Column boundaries (fraction of page width)
+                        # Col A: SNo + Case No    (0% – 45%)
+                        # Col B: Petitioner/Resp  (45% – 78%)
+                        # Col C: Advocate         (78% – 100%)
+                        A_MAX = pw * 0.44
+                        B_MAX = pw * 0.77
+
+                        words = page.extract_words(x_tolerance=3, y_tolerance=3)
+                        if not words:
+                            continue
+
+                        # Group words by rounded y-position (same line ≈ same y within 4pt)
+                        from collections import defaultdict
+                        y_groups: dict = defaultdict(list)
+                        for w in words:
+                            y_key = round(w['top'] / 4) * 4
+                            y_groups[y_key].append(w)
+
+                        for y_key in sorted(y_groups.keys()):
+                            row_words = sorted(y_groups[y_key], key=lambda w: w['x0'])
+                            col_a_words, col_b_words, col_c_words = [], [], []
+                            for w in row_words:
+                                mid_x = (w['x0'] + w['x1']) / 2
+                                if mid_x <= A_MAX:
+                                    col_a_words.append(w['text'])
+                                elif mid_x <= B_MAX:
+                                    col_b_words.append(w['text'])
+                                else:
+                                    col_c_words.append(w['text'])
+
+                            col_a = " ".join(col_a_words).strip()
+                            col_b = " ".join(col_b_words).strip()
+                            col_c = " ".join(col_c_words).strip()
+                            raw = " ".join([col_a, col_b, col_c]).strip()
+
+                            structured_lines.append({
+                                "col_a": col_a,
+                                "col_b": col_b,
+                                "col_c": col_c,
+                                "raw": raw
+                            })
+            except Exception as e:
+                structured_lines = []
+
+        # ─────────────────────────────────────────────────────────────────────
+        # PASS 1 fallback: plain text via PyPDF2 (simulate col_a=full, b/c empty)
+        # ─────────────────────────────────────────────────────────────────────
+        if not structured_lines:
+            pdf_text = ""
+            if HAS_PDFPLUMBER:
+                try:
+                    import pdfplumber
+                    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+                        for page in pdf.pages:
+                            t = page.extract_text()
+                            if t:
+                                pdf_text += t + "\n"
+                except Exception:
+                    pass
+            if not pdf_text and HAS_PYPDF2:
+                try:
+                    import PyPDF2
+                    reader = PyPDF2.PdfReader(io.BytesIO(pdf_bytes))
+                    for page in reader.pages:
                         t = page.extract_text()
                         if t:
                             pdf_text += t + "\n"
-            except Exception:
-                pdf_text = ""
+                except Exception:
+                    pass
+            for raw_line in pdf_text.split("\n"):
+                stripped = raw_line.strip()
+                if stripped:
+                    structured_lines.append({"col_a": stripped, "col_b": "", "col_c": "", "raw": stripped})
 
-        # Fallback to PyPDF2
-        if not pdf_text and HAS_PYPDF2:
-            try:
-                import PyPDF2
-                reader = PyPDF2.PdfReader(io.BytesIO(pdf_bytes))
-                for page in reader.pages:
-                    t = page.extract_text()
-                    if t:
-                        pdf_text += t + "\n"
-            except Exception:
-                pdf_text = ""
-
-        if not pdf_text.strip():
+        if not structured_lines:
             return []
 
-        listings = []
-        lines = [l for l in pdf_text.split("\n") if l.strip()]
-
-        # Detect court room / bench number
-        court_room = "N/A"
-        presiding_judge = "N/A"
-        judges = []
-
-        for line in lines:
-            line_upper = line.strip().upper()
-            # Court number patterns like "COURT NO.: 1", "COURT NO. 1", "BENCH - 1"
-            m = re.search(r'COURT\s*NO\.?\s*[:.\s]\s*(\d+)', line_upper)
+        # ─────────────────────────────────────────────────────────────────────
+        # PASS 2: Extract court header metadata
+        # ─────────────────────────────────────────────────────────────────────
+        for sl in structured_lines:
+            raw_upper = sl["raw"].upper()
+            m = re.search(r'COURT\s*NO\.?\s*[:.]\s*(\d+)', raw_upper)
             if m:
                 court_room = m.group(1)
-            m2 = re.search(r'BENCH\s*[-:]\s*(\d+)', line_upper)
-            if m2 and court_room == "N/A":
-                court_room = m2.group(1)
-            if "HON'BLE" in line_upper or "HONBLE" in line_upper:
-                clean = re.sub(r'\s+', ' ', line.strip())
-                judges.append(clean)
-
+            if "HON'BLE" in raw_upper or "HONBLE" in raw_upper:
+                judges.append(re.sub(r'\s+', ' ', sl["raw"].strip()))
         if judges:
             presiding_judge = ", ".join(judges)
 
-        # Parse case entries
-        # Pattern: a line starting with a serial number (1 or more digits) followed by case information
-        # Common patterns:
-        #   "1  WP(C) 1234/2024  STATE v UNION OF INDIA"
-        #   "1. WRIT PETITION (CIVIL) NO. 123/2024"
-        i = 0
-        current_case: Optional[Dict[str, Any]] = None
+        # ─────────────────────────────────────────────────────────────────────
+        # PASS 3: Parse case entries from structured lines
+        # ─────────────────────────────────────────────────────────────────────
+        current_case: Optional[Dict] = None
+        state = None  # 'main', 'suffix_or_vs', 'after_versus'
 
-        while i < len(lines):
-            line = lines[i].strip()
+        def flush():
+            nonlocal current_case
+            if current_case is not None:
+                entry = self._finalize_case_entry(current_case, court_room, presiding_judge, list_type)
+                if entry:
+                    listings.append(entry)
+            current_case = None
 
-            # Detect a new serial-number line
-            # Matches: "1", "1.", "1 WP...", "1. WP..." at beginning of line
-            sno_match = re.match(r'^(\d+)\.?\s+(.*)$', line)
-            if sno_match:
-                sno_str = sno_match.group(1)
-                rest = sno_match.group(2).strip()
+        for sl in structured_lines:
+            col_a = sl["col_a"].strip()
+            col_b = sl["col_b"].strip()
+            col_c = sl["col_c"].strip()
+            raw = sl["raw"].strip()
+            raw_upper = raw.upper()
+            col_a_upper = col_a.upper()
 
+            # Skip header/footer noise
+            if SKIP_RE.search(raw):
+                continue
+            if re.search(r'COURT\s*NO\.?\s*[:.]\s*\d+', raw_upper):
+                continue
+            if re.search(r'DAILY CAUSE LIST FOR DATED', raw_upper):
+                continue
+
+            # Detect category headers
+            is_cat = False
+            for pat, cat_name in CAT_PATTERNS:
+                if re.search(pat, raw_upper):
+                    current_category = cat_name
+                    is_cat = True
+                    break
+            if is_cat:
+                continue
+
+            # Detect new case entry: col_a starts with SNo + case type
+            sno_m = SNO_RE.match(col_a)
+            if sno_m:
+                flush()
                 try:
-                    sno = int(sno_str)
+                    sno = int(sno_m.group(1))
                 except ValueError:
-                    i += 1
                     continue
-
-                # Save previous case
-                if current_case is not None:
-                    listings.append(self._finalize_case_entry(current_case, court_room, presiding_judge))
-
+                # col_a has: <sno> <case_type_part>
+                # col_b has: petitioner name (may be empty if merged into col_a)
+                # col_c has: advocate name
+                case_part_in_a = sno_m.group(2).strip()
                 current_case = {
                     "sno": sno,
-                    "lines": [rest] if rest else []
+                    "category": f"{list_type} - {current_category}",
+                    "case_part": case_part_in_a,   # case type+number portion from col A
+                    "case_suffix": "",
+                    "petitioner_col": col_b,         # from col B (or will be extracted)
+                    "advocate_col": col_c,            # from col C
+                    "respondent_lines": [],
+                    "ia_lines": [],
+                    "fallback_full_line": raw,        # for fallback parsing
                 }
-            elif current_case is not None:
-                # Continuation of current case
-                # Stop accumulating if we hit a page header / footer signal
-                if any(kw in line.upper() for kw in ["SUPREME COURT OF INDIA", "HIGH COURT OF DELHI",
-                                                        "CAUSE LIST", "PAGE NO", "DATE:", "BENCH:"]):
-                    # This is likely a header/footer line, skip
-                    i += 1
-                    continue
-                current_case["lines"].append(line)
-            i += 1
+                state = 'main'
+                continue
 
-        # Don't forget the last case
-        if current_case is not None:
-            listings.append(self._finalize_case_entry(current_case, court_room, presiding_judge))
+            if current_case is None:
+                continue
 
+            raw_upper_stripped = raw_upper.strip()
+
+            # Case-number suffix line (e.g. "II", "II-A", "III-B" alone in col_a)
+            if state == 'main' and SUFFIX_RE.match(col_a_upper.strip()) and not col_b and not col_c:
+                current_case["case_suffix"] = col_a.strip()
+                continue
+
+            # "Versus" line
+            if raw_upper_stripped in ('VERSUS', 'V/S', 'VS', 'V.S.') or re.match(r'^VERSUS$', col_a_upper.strip()):
+                state = 'after_versus'
+                continue
+
+            # IA / interlocutory app lines
+            if re.match(r'^IA\s+No\.', col_a, re.IGNORECASE) or re.match(r'^FOR\s+ADMISSION', col_a, re.IGNORECASE):
+                current_case["ia_lines"].append(raw)
+                continue
+
+            # After 'Versus' – accumulate respondent name
+            if state == 'after_versus':
+                if re.match(r'^IA\s+No\.', col_a, re.IGNORECASE) or re.match(r'^FOR\s+', col_a, re.IGNORECASE):
+                    current_case["ia_lines"].append(raw)
+                else:
+                    current_case["respondent_lines"].append(raw)
+                continue
+
+            # Continuation of case number before 'Versus'
+            if state == 'main':
+                current_case["case_part"] += " " + col_a
+                if col_b:
+                    current_case["petitioner_col"] += " " + col_b
+                if col_c:
+                    current_case["advocate_col"] += " " + col_c
+
+
+        flush()
         return listings
 
-    def _finalize_case_entry(self, case_data: Dict[str, Any], court_room: str, presiding_judge: str) -> Dict[str, Any]:
+
+    def _finalize_case_entry(self, case_data: Dict[str, Any], court_room: str, presiding_judge: str, list_type: str = "Main") -> Optional[Dict[str, Any]]:
         """
-        Convert accumulated raw lines for a case entry into a structured dict.
-        Splits into case number, petitioner, respondent.
+        Convert a parsed case_data dict into a structured listing dict.
+
+        New keys from column-position parser:
+          case_part      - case type + number from col A (after stripping SNo)
+          case_suffix    - roman-numeral bench division (e.g. 'II-A'), appended to case_part
+          petitioner_col - petitioner name from col B (correct column)
+          advocate_col   - advocate name from col C (correct column)
+          respondent_lines - lines after 'Versus'
         """
         sno = case_data["sno"]
-        all_lines = case_data["lines"]
+        case_suffix = case_data.get("case_suffix", "").strip()
+        respondent_lines = case_data.get("respondent_lines", [])
+        category = case_data.get("category", f"{list_type} - Miscellaneous")
 
-        if not all_lines:
-            return {
-                "serial_number": sno,
-                "court_room_number": court_room,
-                "presiding_judge": presiding_judge,
-                "item_number": str(sno),
-                "case_category": "N/A",
-                "petitioner": "",
-                "respondent": "",
-                "raw_case_number": ""
-            }
+        # ── Case number ───────────────────────────────────────────────────────
+        case_part = case_data.get("case_part", "").strip()
+        if not case_part:
+            return None
 
-        full_text = " ".join(all_lines)
+        # Build the full case number: type+number + bench suffix
+        raw_case_number = re.sub(r'\s+', ' ', case_part).strip()
+        if case_suffix:
+            raw_case_number = f"{raw_case_number} {case_suffix}"
 
-        # Try to find the case number – typical patterns:
-        # "W.P.(C) No. 1234/2024", "SLP(C) No. 5678/2025", "CRL.A. 123/2020"
-        case_no_match = re.search(
-            r'([A-Z][A-Z.()\s]*?(?:No|NO|no)\.?\s*\d+\s*/\s*\d{4})',
-            full_text
-        )
-        if case_no_match:
-            raw_case_number = re.sub(r'\s+', ' ', case_no_match.group(1).strip())
-            # Determine case category (type before "No.")
-            case_category_match = re.match(r'^([A-Z][A-Z.()\s]*?)(?:\s+No\.?|\s*$)', raw_case_number)
-            case_category = case_category_match.group(1).strip() if case_category_match else "Others"
-        else:
-            # Fallback: first line is case number
-            raw_case_number = re.sub(r'\s+', ' ', all_lines[0].strip())
-            case_category = "Others"
+        # ── Petitioner and Advocate from dedicated columns ────────────────────
+        petitioner = re.sub(r'\s+', ' ', case_data.get("petitioner_col", "")).strip()
+        petitioner_advocate = re.sub(r'\s+', ' ', case_data.get("advocate_col", "")).strip()
 
-        # Find "versus" / "v/s" / "vs" to split petitioner and respondent
-        versus_pattern = re.split(r'\s+(?:VERSUS|V/S|VS\.?|V\.)\s+', full_text, maxsplit=1, flags=re.IGNORECASE)
-        if len(versus_pattern) >= 2:
-            before_vs = versus_pattern[0].strip()
-            after_vs = versus_pattern[1].strip()
-            # Petitioner is typically the last part before "vs" (after the case number)
-            if raw_case_number in before_vs:
-                petitioner = before_vs[len(raw_case_number):].strip()
+        # Fallback: if col B/C were empty (plain-text mode), extract from case_part
+        if not petitioner and not petitioner_advocate:
+            # case_part contains: "SLP(Crl) No. 11928/2026 PETITIONER NAME ADVOCATE"
+            # or "Diary No. 9401-2026 PETITIONER NAME ADVOCATE"
+            # Extract case number first, then split remainder
+            case_no_patterns = [
+                r'^([A-Z][A-Z.()\s]*?(?:Diary\s+)?No\.\s*[\d]+[/\-][\d]{4})',
+                r'^([A-Z][A-Z.()/\s]*?No\.\s*[\d]+\.?[\d]*/[\d]{4})',
+            ]
+            remainder = case_part
+            for pat in case_no_patterns:
+                m = re.match(pat, case_part, re.IGNORECASE)
+                if m:
+                    raw_case_number = re.sub(r'\s+', ' ', m.group(1).strip())
+                    if case_suffix:
+                        raw_case_number += f" {case_suffix}"
+                    remainder = case_part[m.end():].strip()
+                    break
+
+            # Now split remainder into petitioner + advocate by scanning right-to-left
+            tokens = remainder.split()
+            adv_tokens = []
+            for tok in reversed(tokens):
+                if re.match(r'^[A-Z][A-Z.\-@&]{1,}$', tok) or (tok.isupper() and not re.search(r'\d', tok) and len(tok) > 1):
+                    adv_tokens.insert(0, tok)
+                else:
+                    break
+            if adv_tokens and 1 <= len(adv_tokens) <= 4:
+                petitioner_advocate = " ".join(adv_tokens)
+                petitioner = " ".join(tokens[:len(tokens) - len(adv_tokens)]).strip()
             else:
-                petitioner = before_vs
-            # Respondent is the first entity after "vs" (stop at brackets/annotations)
-            respondent_match = re.match(r'^([^{(\[]+)', after_vs)
-            respondent = respondent_match.group(1).strip() if respondent_match else after_vs
-        else:
-            petitioner = ""
-            respondent = ""
+                petitioner = remainder
+                petitioner_advocate = ""
 
-        # Clean up whitespace
-        petitioner = re.sub(r'\s+', ' ', petitioner).strip()
-        respondent = re.sub(r'\s+', ' ', respondent).strip()
-        raw_case_number = re.sub(r'\s+', ' ', raw_case_number).strip()
+        # ── Respondent from accumulated lines ─────────────────────────────────
+        resp_parts = []
+        for rline in respondent_lines:
+            if re.match(r'^IA\s+No\.', rline, re.IGNORECASE) or re.match(r'^FOR\s+(ADMISSION|HEARING)', rline, re.IGNORECASE):
+                break
+            resp_parts.append(rline.strip())
+        respondent = re.sub(r'\s+', ' ', " ".join(resp_parts)).strip()
 
         return {
+
             "serial_number": sno,
             "court_room_number": court_room,
             "presiding_judge": presiding_judge,
             "item_number": str(sno),
-            "case_category": case_category,
+            "case_category": category,
             "petitioner": petitioner,
             "respondent": respondent,
-            "raw_case_number": raw_case_number
+            "petitioner_advocate": petitioner_advocate,
+            "raw_case_number": re.sub(r'\s+', ' ', raw_case_number).strip(),
         }
 
-    # ──────────────────────────────────────────────────────────────────────
-    # SUPREME COURT OF INDIA scraper
-    # ──────────────────────────────────────────────────────────────────────
-    async def _scrape_sc_cause_list(self, advocate_name: str, target_date: date) -> List[Dict[str, Any]]:
-        """
-        Scrape the Supreme Court of India cause list for target_date.
+    def convert_pdf_to_md_pages(self, pdf_bytes: bytes) -> List[str]:
+        import io
+        from collections import defaultdict
+        import logging
 
-        Strategy:
-        1. Fetch https://www.sci.gov.in/cause-list/ and look for any links to cause-list PDF
-           files matching today's date.
-        2. Try predictable PDF URL patterns used by SCI.
-        3. Download and parse the PDF.
-        4. Return only entries that actually match the advocate_name (or return all if
-           advocate_name filtering is not reliable from PDF).
-        """
-        court_code = "SC"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                          "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        }
+        logger = logging.getLogger("lexdocx.services.court_api")
+        
+        pages_md = []
+        try:
+            import pdfplumber
+            with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+                for page_idx, page in enumerate(pdf.pages):
+                    pw = page.width
+                    A_MAX = pw * 0.30
+                    B_MAX = pw * 0.70
+                    
+                    words = page.extract_words(x_tolerance=3, y_tolerance=3)
+                    if not words:
+                        continue
+                        
+                    y_groups = defaultdict(list)
+                    for w in words:
+                        y_key = round(w['top'] / 4) * 4
+                        y_groups[y_key].append(w)
+                        
+                    page_lines = []
+                    page_lines.append(f"# PAGE {page_idx + 1}")
+                    page_lines.append("| Column A (Case Info) | Column B (Parties) | Column C (Advocates) |")
+                    page_lines.append("| --- | --- | --- |")
+                    
+                    for y_key in sorted(y_groups.keys()):
+                        row_words = sorted(y_groups[y_key], key=lambda w: w['x0'])
+                        col_a_words, col_b_words, col_c_words = [], [], []
+                        for w in row_words:
+                            mid_x = (w['x0'] + w['x1']) / 2
+                            if mid_x <= A_MAX:
+                                col_a_words.append(w['text'])
+                            elif mid_x <= B_MAX:
+                                col_b_words.append(w['text'])
+                            else:
+                                col_c_words.append(w['text'])
+                                
+                        col_a = " ".join(col_a_words).strip().replace("|", "\\|")
+                        col_b = " ".join(col_b_words).strip().replace("|", "\\|")
+                        col_c = " ".join(col_c_words).strip().replace("|", "\\|")
+                        
+                        if col_a or col_b or col_c:
+                            page_lines.append(f"| {col_a} | {col_b} | {col_c} |")
+                            
+                    pages_md.append("\n".join(page_lines))
+        except Exception as e:
+            logger.warning(f"pdfplumber convert_pdf_to_md_pages failed: {e}")
+            try:
+                import io
+                import PyPDF2
+                reader = PyPDF2.PdfReader(io.BytesIO(pdf_bytes))
+                for page_idx, page in enumerate(reader.pages):
+                    t = page.extract_text()
+                    if t:
+                        pages_md.append(f"# PAGE {page_idx + 1}\n{t}")
+            except Exception as e2:
+                logger.error(f"PyPDF2 fallback failed: {e2}")
+                
+        return pages_md
 
+    async def _download_and_parse_sc(self, target_date: date, cache_file: str) -> List[Dict[str, Any]]:
+        import logging
+        import httpx
+        import json
+        import os
+        import re
+        from bs4 import BeautifulSoup
+        
+        logger = logging.getLogger("lexdocx.services.court_api")
         date_str_dmy = target_date.strftime("%d-%m-%Y")     # 20-06-2026
         date_str_dmy2 = target_date.strftime("%d.%m.%Y")    # 20.06.2026
         date_str_ymd = target_date.strftime("%Y-%m-%d")      # 2026-06-20
-
-        # SCI typically serves PDFs at URLs like:
-        #   https://www.sci.gov.in/pdf/causelist/20062026_causelist.pdf
-        #   https://www.sci.gov.in/pdf/causelist/cl20062026.pdf
-        #   https://sci.gov.in/uploads/cause_list/...
         date_compact = target_date.strftime("%d%m%Y")         # 20062026
         date_ymd_compact = target_date.strftime("%Y%m%d")     # 20260620
 
-        # Predictable URL patterns to try (SCI has used multiple patterns over the years)
-        candidate_pdf_urls = [
-            f"https://www.sci.gov.in/pdf/causelist/{date_compact}_causelist.pdf",
-            f"https://www.sci.gov.in/pdf/causelist/cl{date_compact}.pdf",
-            f"https://www.sci.gov.in/pdf/causelist/{date_ymd_compact}.pdf",
-            f"https://sci.gov.in/uploads/cause_list/cl_{date_str_dmy}.pdf",
-            f"https://sci.gov.in/uploads/cause_list/{date_compact}.pdf",
-            f"https://www.sci.gov.in/cause-list-pdfs/{date_compact}.pdf",
-        ]
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/120.0.0.0"
+        }
 
-        pdf_bytes = None
+        pdf_sources = {
+            "Main": [
+                f"https://api.sci.gov.in/jonew/cl/{date_str_ymd}/M_J_1.pdf",
+                f"https://webapi.sci.gov.in/jonew/cl/{date_str_ymd}/M_J_1.pdf",
+                f"https://www.sci.gov.in/pdf/causelist/{date_compact}_causelist.pdf",
+                f"https://www.sci.gov.in/pdf/causelist/cl{date_compact}.pdf"
+            ],
+            "Supplementary": [
+                f"https://api.sci.gov.in/jonew/cl/{date_str_ymd}/M_J_2.pdf",
+                f"https://webapi.sci.gov.in/jonew/cl/{date_str_ymd}/M_J_2.pdf",
+                f"https://www.sci.gov.in/pdf/causelist/cl2{date_compact}.pdf"
+            ]
+        }
 
-        # First, try to scrape the SCI cause list index page for the actual PDF URL
+        discovered_urls = []
         try:
             async with httpx.AsyncClient(timeout=self.timeout, verify=False, follow_redirects=True) as client:
                 response = await client.get("https://www.sci.gov.in/cause-list/", headers=headers)
                 if response.status_code == 200:
                     soup = BeautifulSoup(response.text, "html.parser")
-                    # Look for any link containing the date in various formats
                     for a_tag in soup.find_all("a", href=True):
                         href = a_tag["href"]
                         if (date_str_dmy in href or date_str_dmy2 in href or
-                                date_compact in href or date_ymd_compact in href):
+                                date_compact in href or date_ymd_compact in href or
+                                date_str_ymd in href):
                             if href.lower().endswith(".pdf"):
                                 if not href.startswith("http"):
                                     href = "https://www.sci.gov.in" + href
-                                candidate_pdf_urls.insert(0, href)  # Prioritize discovered URL
+                                discovered_urls.append(href)
         except Exception:
-            # If the index page fetch fails, we fall through to try candidate URLs
             pass
 
-        # Try each candidate PDF URL
+        for href in discovered_urls:
+            if "M_J_2" in href or "_2.pdf" in href or "cl2" in href:
+                pdf_sources["Supplementary"].insert(0, href)
+            else:
+                pdf_sources["Main"].insert(0, href)
+
+        downloaded_pdfs = {}
         async with httpx.AsyncClient(timeout=self.timeout, verify=False, follow_redirects=True) as client:
-            for pdf_url in candidate_pdf_urls:
+            for list_type in ["Main", "Supplementary"]:
+                for pdf_url in pdf_sources[list_type]:
+                    try:
+                        pdf_resp = await client.get(pdf_url, headers=headers)
+                        if pdf_resp.status_code == 200 and len(pdf_resp.content) > 1024:
+                            if pdf_resp.content[:4] == b'%PDF':
+                                downloaded_pdfs[list_type] = pdf_resp.content
+                                break
+                    except Exception:
+                        continue
+
+        if not downloaded_pdfs:
+            raise Exception(f"Failed to download any daily cause list PDFs for {target_date}")
+
+        raw_listings = []
+        for list_type, pdf_bytes in downloaded_pdfs.items():
+            pages_md = self.convert_pdf_to_md_pages(pdf_bytes)
+            logger.info(f"Successfully converted SC {list_type} PDF to {len(pages_md)} markdown pages.")
+            
+            current_court_room = "—"
+            current_judges = "—"
+            
+            for page_idx, page_text in enumerate(pages_md):
+                room_match = re.search(r"COURT\s+NO\.\s*:\s*(\w+)", page_text, re.IGNORECASE)
+                if room_match:
+                    current_court_room = room_match.group(1).strip()
+                    
+                judges_match = re.search(r"HON'BLE\s+(?:MR\.|MS\.)?\s*JUSTICE\s+([^\n|]+)", page_text, re.IGNORECASE)
+                if judges_match:
+                    judges_list = []
+                    for line in page_text.split("\n"):
+                        if "HON'BLE" in line.upper() and "JUSTICE" in line.upper():
+                            m_j = re.search(r"HON'BLE\s+([^\n|]+)", line, re.IGNORECASE)
+                            if m_j:
+                                j_name = m_j.group(1).strip()
+                                j_name = re.sub(r"\s+", " ", j_name)
+                                j_name = re.sub(r"\(TIME.*$", "", j_name, flags=re.IGNORECASE).strip()
+                                judges_list.append(j_name)
+                    if judges_list:
+                        current_judges = ", ".join(judges_list)
+                        
+                prompt = (
+                    "Analyze the provided Supreme Court Cause List markdown page.\n"
+                    "Extract all case listings as a JSON object with a 'listings' key containing an array.\n\n"
+                    "For each listing, extract:\n"
+                    "1. 'serial_number': integer\n"
+                    "2. 'item_number': string\n"
+                    "3. 'case_category': string\n"
+                    "4. 'petitioner': string\n"
+                    "5. 'respondent': string\n"
+                    "6. 'petitioner_advocate': string\n"
+                    "7. 'raw_case_number': string\n"
+                    "8. 'ias': array of strings\n\n"
+                    "Return ONLY valid JSON. Output ONLY valid JSON.\n"
+                    f"Page Content:\n{page_text}"
+                )
+                
                 try:
-                    pdf_resp = await client.get(pdf_url, headers=headers)
-                    if pdf_resp.status_code == 200 and len(pdf_resp.content) > 1024:
-                        # Validate it's a PDF (check magic bytes)
-                        if pdf_resp.content[:4] == b'%PDF':
-                            pdf_bytes = pdf_resp.content
-                            break
-                except Exception:
+                    import groq
+                    client = groq.AsyncGroq(api_key=os.environ.get("GROQ_API_KEY"))
+                    response = await client.chat.completions.create(
+                        model="llama-3.3-70b-versatile",
+                        messages=[{"role": "system", "content": "You are a precise JSON extractor. Output ONLY valid JSON."}, {"role": "user", "content": prompt}],
+                        temperature=0.0,
+                        response_format={"type": "json_object"}
+                    )
+                    raw_json_str = response.choices[0].message.content
+                    res_data = json.loads(raw_json_str)
+                    page_listings = res_data.get("listings", [])
+                    if isinstance(page_listings, list):
+                        for lst in page_listings:
+                            if not lst.get("court_room_number"): lst["court_room_number"] = current_court_room
+                            if not lst.get("presiding_judge"): lst["presiding_judge"] = current_judges
+                            raw_listings.append(lst)
+                except Exception as e:
+                    logger.error(f"Failed to parse page cause list: {e}")
                     continue
+        return raw_listings
 
-        if not pdf_bytes:
-            raise ScrapeFallbackError(
-                court_code,
-                f"Could not download Supreme Court cause list PDF for {date_str_dmy}. "
-                f"Tried {len(candidate_pdf_urls)} URL patterns. The cause list may not be "
-                f"published yet or the URL format has changed."
-            )
+    async def _scrape_sc_cause_list(self, advocate_name: str, target_date: date, db: AsyncSession) -> List[Dict[str, Any]]:
+        """
+        Scrape the Supreme Court of India cause list for target_date.
+        """
+        import logging
+        import json
+        import os
+        from difflib import SequenceMatcher
+        from sqlalchemy import select
+        
+        logger = logging.getLogger("lexdocx.services.court_api")
+        court_code = "SC"
+        cache_key = (court_code, target_date)
+        
+        cache_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        cache_file = os.path.join(cache_dir, f"sc_parsed_{target_date.isoformat()}.json")
 
-        # Parse the PDF
-        listings = self._parse_pdf_bytes(pdf_bytes, court_code)
-        if not listings:
-            raise ScrapeFallbackError(
-                court_code,
-                f"Downloaded Supreme Court cause list PDF for {date_str_dmy} but could not "
-                f"extract any case entries. The PDF format may have changed."
-            )
+        raw_listings = []
+        if cache_key in self._parsed_pdf_cache:
+            raw_listings = self._parsed_pdf_cache[cache_key]
+            logger.info(f"Retrieved {len(raw_listings)} Supreme Court listings from in-memory cache for {target_date}")
+        elif os.path.exists(cache_file):
+            try:
+                with open(cache_file, "r", encoding="utf-8") as f:
+                    raw_listings = json.load(f)
+                self._parsed_pdf_cache[cache_key] = raw_listings
+                logger.info(f"Retrieved {len(raw_listings)} Supreme Court listings from file cache for {target_date}")
+            except Exception as e:
+                logger.error(f"Failed to read file cache: {e}")
+                raw_listings = []
 
-        return listings
+        if not raw_listings:
+            raw_listings = await self._download_and_parse_sc(target_date, cache_file)
+            self._parsed_pdf_cache[cache_key] = raw_listings
+
+        # Match listings to matters in database and active advocates
+        from models.core import Matter
+        stmt = select(Matter)
+        res = await db.execute(stmt)
+        matters = res.scalars().all()
+
+        def normalize_case_number(case_num: str) -> str:
+            if not case_num:
+                return ""
+            return re.sub(r'\s+', ' ', case_num.strip().upper())
+
+        filtered_listings = []
+        for lst in raw_listings:
+            adv_name_lower = advocate_name.lower().strip()
+            petitioner_lower = lst.get("petitioner", "").lower().strip()
+            respondent_lower = lst.get("respondent", "").lower().strip()
+            advocate_lower = lst.get("petitioner_advocate", "").lower().strip()
+            
+            # 1. Check advocate name match (fuzzy match or direct inclusion)
+            pet_match = SequenceMatcher(None, petitioner_lower, adv_name_lower).ratio() >= 0.75
+            res_match = SequenceMatcher(None, respondent_lower, adv_name_lower).ratio() >= 0.75
+            adv_match = adv_name_lower in advocate_lower or (adv_name_lower and advocate_lower and SequenceMatcher(None, advocate_lower, adv_name_lower).ratio() >= 0.75)
+            
+            is_match = pet_match or res_match or adv_match
+            
+            # 2. Check if case number or party name matches any Matter in database
+            if not is_match:
+                for matter in matters:
+                    matter_case = getattr(matter, "case_number", None) or getattr(matter, "caseNumber", None) or ""
+                    normalized_matter_case = normalize_case_number(matter_case)
+                    normalized_list_case = normalize_case_number(lst.get("raw_case_number", ""))
+                    
+                    if normalized_list_case and normalized_matter_case:
+                        if normalized_list_case == normalized_matter_case or normalized_list_case in normalized_matter_case or normalized_matter_case in normalized_list_case:
+                            is_match = True
+                            break
+                            
+                    matter_title = getattr(matter, "title", None) or getattr(matter, "name", None) or ""
+                    if petitioner_lower and matter_title:
+                        if SequenceMatcher(None, petitioner_lower, matter_title.lower().strip()).ratio() >= 0.75:
+                            is_match = True
+                            break
+            
+            if is_match:
+                # Format listing with any associated IAs in the category description
+                ias = lst.get("ias", [])
+                category = lst.get("case_category", "")
+                if ias:
+                    clean_ias = [ia.strip() for ia in ias if ia and ia.strip()]
+                    if clean_ias:
+                        category = f"{category} | IAs: " + ", ".join(clean_ias)
+                
+                # Create standard listing dict
+                matched_dict = {
+                    "serial_number": lst.get("serial_number", 0),
+                    "court_room_number": lst.get("court_room_number", "—"),
+                    "presiding_judge": lst.get("presiding_judge", "—"),
+                    "item_number": lst.get("item_number", "—"),
+                    "case_category": category,
+                    "petitioner": lst.get("petitioner", "—"),
+                    "respondent": lst.get("respondent", "—"),
+                    "petitioner_advocate": lst.get("petitioner_advocate", "") or None,
+                    "raw_case_number": lst.get("raw_case_number", "—"),
+                }
+                filtered_listings.append(matched_dict)
+
+        return filtered_listings
 
     # ──────────────────────────────────────────────────────────────────────
     # DELHI HIGH COURT scraper
@@ -545,6 +917,7 @@ class CourtAPIService:
             )
 
         # Parse the PDF
+        self._save_raw_markdown(pdf_bytes, court_code, target_date)
         listings = self._parse_pdf_bytes(pdf_bytes, court_code)
         if not listings:
             raise ScrapeFallbackError(
@@ -569,7 +942,7 @@ class CourtAPIService:
 
         # Route to court-specific scrapers
         if court_code == "SC":
-            return await self._scrape_sc_cause_list(advocate_name, target_date)
+            return await self._scrape_sc_cause_list(advocate_name, target_date, db)
 
         if court_code == "DHC":
             return await self._scrape_dhc_cause_list(advocate_name, target_date)
@@ -586,10 +959,7 @@ class CourtAPIService:
                 if response.status_code != 200:
                     raise ScrapeFallbackError(court_code, f"HTTP Error fetching fallback URL: {response.status_code}")
                 html_content = response.text
-        except httpx.HTTPError as err:
-            raise ScrapeFallbackError(court_code, f"HTTP request to fallback URL failed: {str(err)}")
 
-        try:
             soup = BeautifulSoup(html_content, "html.parser")
             tables = soup.find_all("table")
             target_table = None
@@ -676,80 +1046,74 @@ class CourtAPIService:
             return listings
 
         except Exception as err:
-            if isinstance(err, ScrapeFallbackError):
-                raise err
             raise ScrapeFallbackError(court_code, f"Failed to parse fallback HTML: {str(err)}")
 
-    def parse_raw_listing(self, raw: dict, court_code: str, advocate_id: uuid.UUID, sync_run_id: uuid.UUID, sync_date: date) -> DailyCauseListSync:
-        def normalize_case_number(case_num: str) -> str:
-            if not case_num:
-                return ""
-            return re.sub(r'\s+', ' ', case_num.strip().upper())
+    async def run_sync_pipeline(self, run_id: uuid.UUID, target_date: date, db: Optional[AsyncSession] = None) -> None:
+        if db is not None:
+            await self._run_sync_with_db(run_id, target_date, db)
+        else:
+            from models.clm import async_session
+            async with async_session() as new_db:
+                await self._run_sync_with_db(run_id, target_date, new_db)
 
-        listing = DailyCauseListSync(
-            id=uuid.uuid4(),
-            sync_date=sync_date,
-            advocate_id=advocate_id,
-            court_code=court_code,
-            serial_number=int(raw.get("serial_number", 0)),
-            court_room_number=str(raw.get("court_room_number", "")),
-            presiding_judge=str(raw.get("presiding_judge", "")),
-            item_number=str(raw.get("item_number", "")),
-            case_category=str(raw.get("case_category", "")),
-            petitioner=str(raw.get("petitioner", "")),
-            respondent=str(raw.get("respondent", "")),
-            raw_case_number=normalize_case_number(raw.get("raw_case_number", "")),
-            sync_run_id=sync_run_id
-        )
-        return listing
-
-    async def run_sync_pipeline(self, run_id: uuid.UUID, target_date: date) -> None:
-        from models.clm import async_session
+    async def _run_sync_with_db(self, run_id: uuid.UUID, target_date: date, db: AsyncSession) -> None:
         from services.case_matcher import CaseMatcherService
         from models.cause_list import FirmAdvocateRegistry
 
-        async with async_session() as db:
-            # 1. Fetch the CauseListSyncRun
-            stmt = select(CauseListSyncRun).where(CauseListSyncRun.id == run_id)
-            res = await db.execute(stmt)
-            sync_run = res.scalar_one_or_none()
-            if not sync_run:
-                return
+        # 1. Fetch the CauseListSyncRun
+        stmt = select(CauseListSyncRun).where(CauseListSyncRun.id == run_id)
+        res = await db.execute(stmt)
+        sync_run = res.scalar_one_or_none()
+        if not sync_run:
+            return
 
-            # 2. Get all supported courts
-            stmt = select(CourtRegistry).where(CourtRegistry.is_supported == True)
-            res = await db.execute(stmt)
-            courts = res.scalars().all()
-            court_map = {c.court_code: c for c in courts}
+        # 2. Get all supported courts
+        stmt = select(CourtRegistry).where(CourtRegistry.is_supported == True)
+        res = await db.execute(stmt)
+        courts = res.scalars().all()
+        court_map = {c.court_code: c for c in courts}
 
-            # 3. Get all active advocates
-            stmt = select(FirmAdvocateRegistry).where(FirmAdvocateRegistry.is_active == True)
-            res = await db.execute(stmt)
-            advocates = res.scalars().all()
+        # 3. Get all active advocates
+        stmt = select(FirmAdvocateRegistry).where(FirmAdvocateRegistry.is_active == True)
+        res = await db.execute(stmt)
+        advocates = res.scalars().all()
 
-            courts_attempted = set()
-            courts_succeeded = set()
-            courts_failed = set()
+        courts_attempted = set()
+        courts_succeeded = set()
+        courts_failed = set()
 
-            total_listings_fetched = 0
-            total_matches_found = 0
+        # Delete existing DailyCauseListSync rows for this target_date to avoid duplicates on manual re-sync
+        from models.cause_list import DailyCauseListSync
+        from sqlalchemy import delete
+        await db.execute(delete(DailyCauseListSync).where(DailyCauseListSync.sync_date == target_date))
+        await db.flush()
 
-            # 4. Iterate over active advocates
-            for advocate in advocates:
-                for court_code in advocate.court_complexes:
-                    if court_code not in court_map:
-                        continue  # Skip unsupported courts
+        total_listings_fetched = 0
+        total_matches_found = 0
 
-                    courts_attempted.add(court_code)
+        # 4. Iterate over active advocates
+        for advocate in advocates:
+            for court_code in advocate.court_complexes:
+                if court_code not in court_map:
+                    continue  # Skip unsupported courts
 
-                    # Try API fetch with retry
-                    try:
+                courts_attempted.add(court_code)
+
+                # Try API fetch with retry (or PDF scraper for SC)
+                try:
+                    if court_code == "SC":
+                        raw_listings = await self.scrape_fallback(
+                            court_code, advocate.full_legal_name, target_date, db
+                        )
+                    else:
                         raw_listings = await self.fetch_with_retry(
                             court_code, advocate.full_legal_name, target_date, run_id, db
                         )
-                        courts_succeeded.add(court_code)
-                    except FinalSyncFailure as err:
-                        # API failed completely, try HTML scrape fallback
+                        self.save_api_listings_as_markdown(raw_listings, court_code, target_date)
+                    courts_succeeded.add(court_code)
+                except Exception as err:
+                    if court_code != "SC" and isinstance(err, FinalSyncFailure):
+                        # API failed completely, try HTML scrape fallback (only for non-SC)
                         try:
                             raw_listings = await self.scrape_fallback(
                                 court_code, advocate.full_legal_name, target_date, db
@@ -768,51 +1132,157 @@ class CourtAPIService:
                             sync_run.error_log = list(sync_run.error_log) + [log_entry]
                             await db.commit()
                             continue
-                    except Exception as general_err:
+                    else:
                         courts_failed.add(court_code)
+                        # Log failure for SC or general failure
+                        log_entry = {
+                            "court_code": court_code,
+                            "error": f"Sync failed: {str(err)}",
+                            "timestamp": datetime.utcnow().isoformat()
+                        }
+                        if not sync_run.error_log:
+                            sync_run.error_log = []
+                        sync_run.error_log = list(sync_run.error_log) + [log_entry]
+                        await db.commit()
                         continue
 
-                    # 5. Process fetched listings
-                    for raw in raw_listings:
-                        total_listings_fetched += 1
+                # 5. Process fetched listings
+                for raw in raw_listings:
+                    total_listings_fetched += 1
 
-                        # Parse listing
-                        listing = self.parse_raw_listing(
-                            raw, court_code, advocate.id, run_id, target_date
+                    # Parse listing
+                    listing = self.parse_raw_listing(
+                        raw, court_code, advocate.id, run_id, target_date
+                    )
+                    db.add(listing)
+                    await db.flush()  # populate listing.id
+
+                    # Match listing to Matter
+                    matter, confidence = await CaseMatcherService.match_listing_to_matter(listing, db)
+                    if matter:
+                        total_matches_found += 1
+                        # Update next hearing date and create/update calendar event
+                        await CaseMatcherService.update_matter_hearing_date(
+                            matter, target_date, db, listing
                         )
-                        db.add(listing)
-                        await db.flush()  # populate listing.id
 
-                        # Match listing to Matter
-                        matter, confidence = await CaseMatcherService.match_listing_to_matter(listing, db)
-                        if matter:
-                            total_matches_found += 1
-                            # Update next hearing date and create/update calendar event
-                            await CaseMatcherService.update_matter_hearing_date(
-                                matter, target_date, db, listing
-                            )
+        # 6. Update CauseListSyncRun
+        sync_run.courts_attempted = list(courts_attempted)
+        sync_run.courts_succeeded = list(courts_succeeded)
+        sync_run.courts_failed = list(courts_failed)
+        sync_run.total_listings_fetched = total_listings_fetched
+        sync_run.total_matches_found = total_matches_found
 
-            # 6. Update CauseListSyncRun
-            sync_run.courts_attempted = list(courts_attempted)
-            sync_run.courts_succeeded = list(courts_succeeded)
-            sync_run.courts_failed = list(courts_failed)
-            sync_run.total_listings_fetched = total_listings_fetched
-            sync_run.total_matches_found = total_matches_found
+        # Determine final status
+        if len(courts_attempted) == 0:
+            sync_run.status = SyncRunStatus.Completed
+        elif len(courts_failed) == 0:
+            sync_run.status = SyncRunStatus.Completed
+        elif len(courts_succeeded) > 0:
+            sync_run.status = SyncRunStatus.PartialFailure
+        else:
+            sync_run.status = SyncRunStatus.Failed
 
-            # Determine final status
-            if len(courts_attempted) == 0:
-                sync_run.status = SyncRunStatus.Completed
-            elif len(courts_failed) == 0:
-                sync_run.status = SyncRunStatus.Completed
-            elif len(courts_succeeded) > 0:
-                sync_run.status = SyncRunStatus.PartialFailure
-            else:
-                sync_run.status = SyncRunStatus.Failed
+        sync_run.completed_at = datetime.utcnow()
 
-            sync_run.completed_at = datetime.utcnow()
+        # Mock email dispatch
+        sync_run.email_dispatched = True
+        sync_run.email_dispatched_at = datetime.utcnow()
 
-            # Mock email dispatch
-            sync_run.email_dispatched = True
-            sync_run.email_dispatched_at = datetime.utcnow()
+        await db.commit()
 
-            await db.commit()
+    def _save_raw_markdown(self, pdf_bytes: bytes, court_code: str, target_date: date):
+        import io
+        import os
+        
+        pdf_text = ""
+        try:
+            import pdfplumber
+            with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+                for idx, page in enumerate(pdf.pages):
+                    t = page.extract_text()
+                    if t:
+                        pdf_text += f"\n\n--- PAGE {idx+1} ---\n\n" + t
+        except Exception:
+            pdf_text = ""
+            
+        if not pdf_text:
+            try:
+                import PyPDF2
+                reader = PyPDF2.PdfReader(io.BytesIO(pdf_bytes))
+                for idx, page in enumerate(reader.pages):
+                    t = page.extract_text()
+                    if t:
+                        pdf_text += f"\n\n--- PAGE {idx+1} ---\n\n" + t
+            except Exception:
+                pass
+                
+        if pdf_text.strip():
+            month_str = target_date.strftime("%Y-%m")
+            date_str = target_date.strftime("%Y-%m-%d")
+            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            dir_path = os.path.join(base_dir, "data", "cause_lists", month_str)
+            os.makedirs(dir_path, exist_ok=True)
+            file_path = os.path.join(dir_path, f"{date_str}_{court_code}.md")
+            
+            md_content = f"# {court_code} Cause List\n**Date:** {date_str}\n\n{pdf_text}"
+            with open(file_path, "w", encoding="utf-8") as f:
+                f.write(md_content)
+
+    def save_api_listings_as_markdown(self, listings: List[Dict[str, Any]], court_code: str, target_date: date):
+        import os
+        if not listings:
+            return
+            
+        month_str = target_date.strftime("%Y-%m")
+        date_str = target_date.strftime("%Y-%m-%d")
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        dir_path = os.path.join(base_dir, "data", "cause_lists", month_str)
+        os.makedirs(dir_path, exist_ok=True)
+        file_path = os.path.join(dir_path, f"{date_str}_{court_code}.md")
+        
+        # Format listings as a markdown table
+        md_lines = [
+            f"# {court_code} Cause List (API Sync)",
+            f"**Date:** {date_str}",
+            "",
+            "| Item No | Court Room | Presiding Judge | Case Number | Petitioner vs Respondent |",
+            "| --- | --- | --- | --- | --- |"
+        ]
+        
+        for item in listings:
+            item_no = item.get("item_number") or item.get("serial_number") or "—"
+            court_room = item.get("court_room_number") or "—"
+            judge = item.get("presiding_judge") or "—"
+            case_no = item.get("raw_case_number") or "—"
+            petitioner = item.get("petitioner") or "—"
+            respondent = item.get("respondent") or "—"
+            md_lines.append(f"| {item_no} | {court_room} | {judge} | {case_no} | {petitioner} vs {respondent} |")
+            
+        md_content = "\n".join(md_lines)
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write(md_content)
+
+    def parse_raw_listing(self, raw: dict, court_code: str, advocate_id: uuid.UUID, sync_run_id: uuid.UUID, sync_date: date) -> DailyCauseListSync:
+        def normalize_case_number(case_num: str) -> str:
+            if not case_num:
+                return ""
+            return re.sub(r'\s+', ' ', case_num.strip().upper())
+
+        listing = DailyCauseListSync(
+            id=uuid.uuid4(),
+            sync_date=sync_date,
+            advocate_id=advocate_id,
+            court_code=court_code,
+            serial_number=int(raw.get("serial_number", 0)) if raw.get("serial_number") else None,
+            court_room_number=str(raw.get("court_room_number", "")),
+            presiding_judge=str(raw.get("presiding_judge", "")),
+            item_number=str(raw.get("item_number", "")),
+            case_category=str(raw.get("case_category", "")),
+            petitioner=str(raw.get("petitioner", "")),
+            respondent=str(raw.get("respondent", "")),
+            petitioner_advocate=str(raw.get("petitioner_advocate", "")) if raw.get("petitioner_advocate") else None,
+            raw_case_number=normalize_case_number(raw.get("raw_case_number", "")),
+            sync_run_id=sync_run_id
+        )
+        return listing

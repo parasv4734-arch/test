@@ -5,7 +5,7 @@ from typing import Dict, Any, List, Optional
 from groq import AsyncGroq
 from langchain_community.vectorstores import FAISS
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "gsk_YOUR_GROQ_API_KEY_HERE")
+from core.config import GROQ_API_KEY
 MODEL_NAME = "llama-3.3-70b-versatile"
 
 

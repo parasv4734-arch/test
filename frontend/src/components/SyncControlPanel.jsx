@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, RefreshCw, AlertTriangle, CheckCircle } from 'lucide-react';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 export default function SyncControlPanel({ onSyncSuccess }) {
   const [syncState, setSyncState] = useState('idle'); // 'idle' | 'syncing' | 'completed' | 'partial' | 'failed'

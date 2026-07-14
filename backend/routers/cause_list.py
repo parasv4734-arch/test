@@ -40,9 +40,16 @@ class AdvocateUpdateSchema(BaseModel):
     associate_id: Optional[str] = None
 
 
+class NotificationSettingsSchema(BaseModel):
+    daily_digest_time: str
+    include_unmatched: bool
+    cc_partner: bool
+
+
 class CourtSyncSettingsSchema(BaseModel):
-    email_trigger_time: str
+    email_trigger_time: Optional[str] = None
     additional_recipients: Optional[str] = None
+    notification_settings: Optional[NotificationSettingsSchema] = None
 
 
 class CourtCreateSchema(BaseModel):
@@ -81,7 +88,12 @@ async def get_court_settings(db: AsyncSession = Depends(get_db)):
         await db.refresh(settings)
     return {
         "email_trigger_time": settings.email_trigger_time,
-        "additional_recipients": settings.additional_recipients or ""
+        "additional_recipients": settings.additional_recipients or "",
+        "notification_settings": {
+            "daily_digest_time": settings.daily_digest_time or "07:00",
+            "include_unmatched": settings.include_unmatched or False,
+            "cc_partner": settings.cc_partner or False
+        }
     }
 
 
@@ -97,8 +109,16 @@ async def update_court_settings(payload: CourtSyncSettingsSchema, db: AsyncSessi
         settings = CourtSyncSettings(id="default", email_trigger_time="17:00", additional_recipients="")
         db.add(settings)
     
-    settings.email_trigger_time = payload.email_trigger_time
-    settings.additional_recipients = payload.additional_recipients
+    if payload.email_trigger_time is not None:
+        settings.email_trigger_time = payload.email_trigger_time
+    if payload.additional_recipients is not None:
+        settings.additional_recipients = payload.additional_recipients
+        
+    if payload.notification_settings is not None:
+        settings.daily_digest_time = payload.notification_settings.daily_digest_time
+        settings.include_unmatched = payload.notification_settings.include_unmatched
+        settings.cc_partner = payload.notification_settings.cc_partner
+
     settings.updated_at = datetime.utcnow()
     
     await db.commit()
@@ -114,7 +134,12 @@ async def update_court_settings(payload: CourtSyncSettingsSchema, db: AsyncSessi
 
     return {
         "email_trigger_time": settings.email_trigger_time,
-        "additional_recipients": settings.additional_recipients or ""
+        "additional_recipients": settings.additional_recipients or "",
+        "notification_settings": {
+            "daily_digest_time": settings.daily_digest_time,
+            "include_unmatched": settings.include_unmatched,
+            "cc_partner": settings.cc_partner
+        }
     }
 
 
@@ -139,17 +164,17 @@ async def get_associates(db: AsyncSession = Depends(get_db)):
     ]
 
 
-@router.get("/cause-list/sync-runs", dependencies=[Depends(RoleChecker(["ADMIN"]))])
-async def get_sync_runs(db: AsyncSession = Depends(get_db)):
+@router.get("/cause-list/sync-runs", dependencies=[Depends(RoleChecker(["ADMIN", "ASSOCIATE"]))])
+async def get_sync_runs(limit: int = 30, db: AsyncSession = Depends(get_db)):
     """
-    Returns last 30 CauseListSyncRun records.
+    Returns last CauseListSyncRun records up to limit.
     Auto-resolves stale 'Running' runs (older than 10 minutes) to 'Failed'.
-    RBAC: Admin only.
+    RBAC: Admin & Associate.
     """
     from datetime import timezone
     STALE_THRESHOLD_MINUTES = 10
 
-    stmt = select(CauseListSyncRun).order_by(desc(CauseListSyncRun.triggered_at)).limit(30)
+    stmt = select(CauseListSyncRun).order_by(desc(CauseListSyncRun.triggered_at)).limit(limit)
     res = await db.execute(stmt)
     runs = res.scalars().all()
 
@@ -174,16 +199,20 @@ async def get_sync_runs(db: AsyncSession = Depends(get_db)):
             "id": run.id,
             "triggered_at": run.triggered_at,
             "status": run.status,
+            "courts_attempted": run.courts_attempted or [],
+            "courts_succeeded": run.courts_succeeded or [],
+            "courts_failed": run.courts_failed or [],
             "total_listings_fetched": run.total_listings_fetched,
             "total_matches_found": run.total_matches_found,
             "email_dispatched": run.email_dispatched,
-            "completed_at": run.completed_at
+            "completed_at": run.completed_at,
+            "error_log": run.error_log or []
         }
         for run in runs
     ]
 
 
-@router.get("/cause-list/sync-runs/{run_id}", dependencies=[Depends(RoleChecker(["ADMIN"]))])
+@router.get("/cause-list/sync-runs/{run_id}", dependencies=[Depends(RoleChecker(["ADMIN", "ASSOCIATE"]))])
 async def get_sync_run_detail(run_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     """
     Full detail of one sync run including error_log and failure alerts.
@@ -417,6 +446,27 @@ async def update_advocate(
         "associate_name": f"{a.associate.firstName} {a.associate.lastName}" if a.associate else None,
         "associate_email": a.associate.email if a.associate else None
     }
+
+
+@router.delete("/advocates/{id}", dependencies=[Depends(RoleChecker(["ADMIN"]))])
+async def delete_advocate(id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    """
+    Delete a FirmAdvocateRegistry entry.
+    RBAC: Admin only.
+    """
+    stmt = select(FirmAdvocateRegistry).where(FirmAdvocateRegistry.id == id)
+    res = await db.execute(stmt)
+    advocate = res.scalar_one_or_none()
+
+    if not advocate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Advocate with ID '{id}' not found"
+        )
+
+    await db.delete(advocate)
+    await db.commit()
+    return {"status": "success", "message": "Advocate deleted successfully."}
 
 
 @router.get("/courts/", dependencies=[Depends(RoleChecker(["ADMIN", "ASSOCIATE"]))])

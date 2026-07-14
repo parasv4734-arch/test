@@ -147,9 +147,9 @@ def upgrade() -> None:
     op.create_table(
         'clm_calendar_events',
         sa.Column('id', sa.UUID(), nullable=False),
-        sa.Column('contract_id', sa.UUID(), nullable=False),
+        sa.Column('contract_id', sa.UUID(), nullable=True),
         sa.Column('matter_id', sa.String(), nullable=False),
-        sa.Column('event_type', sa.Enum('TerminationDeadline', 'RenewalWindow', 'ReviewMilestone', name='clmeventtype'), nullable=False),
+        sa.Column('event_type', sa.Enum('TerminationDeadline', 'RenewalWindow', 'ReviewMilestone', 'Hearing', name='clmeventtype'), nullable=False),
         sa.Column('event_date', sa.Date(), nullable=False),
         sa.Column('title', sa.String(length=255), nullable=False),
         sa.Column('description', sa.Text(), nullable=True),

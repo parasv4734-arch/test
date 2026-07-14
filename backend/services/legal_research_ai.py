@@ -22,7 +22,7 @@ from services.knowledge_base import KnowledgeBaseService
 
 logger = logging.getLogger("lexdocx.legal_research_ai")
 
-GROQ_API_KEY = "gsk_YOUR_GROQ_API_KEY_HERE"
+from core.config import GROQ_API_KEY
 MODEL = "llama-3.3-70b-versatile"
 
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)

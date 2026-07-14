@@ -18,7 +18,7 @@ from models.legal_research import (
 
 logger = logging.getLogger("lexdocx.services.training_pipeline")
 
-GROQ_API_KEY = "gsk_YOUR_GROQ_API_KEY_HERE"
+from core.config import GROQ_API_KEY
 MODEL = "llama-3.3-70b-versatile"
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
 

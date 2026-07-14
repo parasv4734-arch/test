@@ -16,7 +16,21 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from core.config import DATABASE_URL, DB_POOL_SIZE, DB_MAX_OVERFLOW, DB_POOL_RECYCLE
 
 if DATABASE_URL.startswith("sqlite"):
-    engine = create_async_engine(DATABASE_URL, echo=False, connect_args={"check_same_thread": False})
+    engine = create_async_engine(
+        DATABASE_URL, 
+        echo=False, 
+        connect_args={
+            "check_same_thread": False,
+            "timeout": 30
+        }
+    )
+    from sqlalchemy import event
+    @event.listens_for(engine.sync_engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
 else:
     engine = create_async_engine(
         DATABASE_URL, 
@@ -74,6 +88,7 @@ class CLMEventType(str, PyEnum):
     TerminationDeadline = "TerminationDeadline"
     RenewalWindow = "RenewalWindow"
     ReviewMilestone = "ReviewMilestone"
+    Hearing = "Hearing"
 
 
 # ─── EXISTING SYSTEM MODELS (MIRRORED FOR RELATIONS) ───
@@ -128,7 +143,7 @@ class ContractTemplate(Base):
     variables: Mapped[List["VariableField"]] = relationship(
         "VariableField", back_populates="template", cascade="all, delete-orphan"
     )
-    contracts: Mapped[List["Contract"]] = relationship("Contract", back_populates="template")
+    contracts: Mapped[List["Contract"]] = relationship(lambda: Contract, back_populates="template")
 
 
 class VariableField(Base):
@@ -144,7 +159,7 @@ class VariableField(Base):
     options_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON)  # For select field options
     
     # Relationships
-    template: Mapped["ContractTemplate"] = relationship("ContractTemplate", back_populates="variables")
+    template: Mapped["ContractTemplate"] = relationship(lambda: ContractTemplate, back_populates="variables")
 
 
 class ClauseLibrary(Base):
@@ -180,7 +195,7 @@ class FallbackClause(Base):
     approved_by: Mapped[str] = mapped_column(ForeignKey("User.id"))
     
     # Relationships
-    parent_clause: Mapped["ClauseLibrary"] = relationship("ClauseLibrary", back_populates="fallbacks")
+    parent_clause: Mapped["ClauseLibrary"] = relationship(lambda: ClauseLibrary, back_populates="fallbacks")
     approver: Mapped["User"] = relationship("User")
 
 
@@ -209,7 +224,7 @@ class Contract(Base):
     suggested_changes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     
     # Relationships
-    template: Mapped[Optional["ContractTemplate"]] = relationship("ContractTemplate", back_populates="contracts")
+    template: Mapped[Optional["ContractTemplate"]] = relationship(lambda: ContractTemplate, back_populates="contracts")
     matter: Mapped["Matter"] = relationship("Matter")
     associate: Mapped["User"] = relationship("User")
     metadata_record: Mapped[Optional["ContractMetadata"]] = relationship(
@@ -246,7 +261,7 @@ class ContractMetadata(Base):
     extraction_confidence_score: Mapped[float] = mapped_column(Float, default=1.0)
     
     # Relationships
-    contract: Mapped["Contract"] = relationship("Contract", back_populates="metadata_record")
+    contract: Mapped["Contract"] = relationship(lambda: Contract, back_populates="metadata_record")
 
 
 class SignatureRecord(Base):
@@ -265,15 +280,15 @@ class SignatureRecord(Base):
     audit_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)  # Audit log payload
     
     # Relationships
-    contract: Mapped["Contract"] = relationship("Contract", back_populates="signatures")
+    contract: Mapped["Contract"] = relationship(lambda: Contract, back_populates="signatures")
 
 
 class CalendarEvent(Base):
     __tablename__ = "clm_calendar_events"
     
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    contract_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("clm_contracts.id", ondelete="CASCADE")
+    contract_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("clm_contracts.id", ondelete="CASCADE"), nullable=True
     )
     matter_id: Mapped[str] = mapped_column(ForeignKey("Case.id"), index=True)
     event_type: Mapped[CLMEventType] = mapped_column(Enum(CLMEventType))
@@ -283,7 +298,7 @@ class CalendarEvent(Base):
     is_notified: Mapped[bool] = mapped_column(Boolean, default=False)
     
     # Relationships
-    contract: Mapped["Contract"] = relationship("Contract", back_populates="calendar_events")
+    contract: Mapped["Contract"] = relationship(lambda: Contract, back_populates="calendar_events")
     matter: Mapped["Matter"] = relationship("Matter")
 
 
@@ -300,7 +315,7 @@ class ContractAIReview(Base):
     model_version: Mapped[str] = mapped_column(String(50))
     
     # Relationships
-    contract: Mapped["Contract"] = relationship("Contract", back_populates="ai_reviews")
+    contract: Mapped["Contract"] = relationship(lambda: Contract, back_populates="ai_reviews")
 
 
 class NotificationLog(Base):
@@ -317,4 +332,4 @@ class NotificationLog(Base):
     error_message: Mapped[Optional[str]] = mapped_column(Text)
     
     # Relationships
-    contract: Mapped["Contract"] = relationship("Contract", back_populates="notification_logs")
+    contract: Mapped["Contract"] = relationship(lambda: Contract, back_populates="notification_logs")

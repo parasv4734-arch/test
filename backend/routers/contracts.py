@@ -20,6 +20,7 @@ from models.clm import (
     Contract, ContractTemplate, Matter, User, ContractStatus, 
     ContractMetadata, SignatureRecord, SignerRole, ContractAIReview
 )
+from models.contracts import ClauseLibrary
 from core.exceptions import (
     ObjectNotFoundError, PermissionDeniedError, InvalidStateTransitionError
 )
@@ -56,6 +57,7 @@ class ContractCreateSchema(BaseModel):
     counterparty_name: str
     counterparty_email: EmailStr
     variables: Dict[str, Any]
+    clause_ids: Optional[List[uuid.UUID]] = []
 
 
 class SignatureSubmitSchema(BaseModel):
@@ -146,6 +148,20 @@ async def create_contract(
     if not matter:
         raise HTTPException(status_code=404, detail="Matter/Case not found")
 
+    # Fetch and serialize clause library additions if selected
+    appended_text = ""
+    if payload.clause_ids:
+        clauses_q = select(ClauseLibrary).where(ClauseLibrary.id.in_(payload.clause_ids))
+        clauses_res = await db.execute(clauses_q)
+        clauses_list = clauses_res.scalars().all()
+        for c in clauses_list:
+            appended_text += f"\n\n## {c.title}\n\n{c.standard_text}\n\n"
+
+    # Inject appended clause texts into variables for the assembly service
+    variables = dict(payload.variables)
+    if appended_text:
+        variables["_appended_clause_texts"] = appended_text
+
     # Create Contract
     contract_id = uuid.uuid4()
     new_contract = Contract(
@@ -157,7 +173,7 @@ async def create_contract(
         counterparty_name=payload.counterparty_name,
         counterparty_email=str(payload.counterparty_email),
         status=ContractStatus.Drafting,
-        filled_variables_json=payload.variables,
+        filled_variables_json=variables,
         is_locked=False
     )
     db.add(new_contract)
@@ -175,7 +191,7 @@ async def create_contract(
 
     try:
         # Generate initial docx draft
-        await doc_assembly_service.generate_draft(contract_id, payload.variables, db)
+        await doc_assembly_service.generate_draft(contract_id, variables, db)
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Failed to generate draft document: {str(e)}")

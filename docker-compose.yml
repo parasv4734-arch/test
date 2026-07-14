@@ -110,6 +110,99 @@ services:
     depends_on:
       - backend
 
+  # ── Court Intelligence Pipeline Workers ──────────────────────────────────
+
+  court-worker-downloads:
+    build: ./backend
+    container_name: lexdocx_court_worker_downloads
+    restart: unless-stopped
+    command: celery -A workers.celery_app.celery_app worker --loglevel=info -Q downloads -c 4 --hostname=downloads@%h
+    volumes:
+      - ./backend:/app
+      - media_volume:/media
+    environment: &celery_env
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-lexdocx}
+      - SECRET_KEY=${SECRET_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - SENDGRID_API_KEY=${SENDGRID_API_KEY}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - APP_BASE_URL=${APP_BASE_URL}
+      - FRONTEND_BASE_URL=${FRONTEND_BASE_URL}
+      - FIRM_NAME=${FIRM_NAME}
+      - ADMIN_EMAIL=${ADMIN_EMAIL}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - REDIS_URL=redis://redis:6379/0
+      - MEDIA_ROOT=/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  court-worker-processing:
+    build: ./backend
+    container_name: lexdocx_court_worker_processing
+    restart: unless-stopped
+    command: celery -A workers.celery_app.celery_app worker --loglevel=info -Q processing -c 2 --hostname=processing@%h
+    volumes:
+      - ./backend:/app
+      - media_volume:/media
+    environment: *celery_env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  court-worker-ai:
+    build: ./backend
+    container_name: lexdocx_court_worker_ai
+    restart: unless-stopped
+    command: celery -A workers.celery_app.celery_app worker --loglevel=info -Q ai -c 2 --hostname=ai@%h
+    volumes:
+      - ./backend:/app
+      - media_volume:/media
+    environment: *celery_env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  court-worker-notifications:
+    build: ./backend
+    container_name: lexdocx_court_worker_notifications
+    restart: unless-stopped
+    command: celery -A workers.celery_app.celery_app worker --loglevel=info -Q notifications -c 4 --hostname=notifications@%h
+    volumes:
+      - ./backend:/app
+      - media_volume:/media
+    environment: *celery_env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery-beat:
+    build: ./backend
+    container_name: lexdocx_celery_beat
+    restart: unless-stopped
+    command: celery -A workers.celery_app.celery_app beat --loglevel=info --scheduler celery.beat:PersistentScheduler
+    volumes:
+      - ./backend:/app
+      - media_volume:/media
+    environment: *celery_env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   media_volume:

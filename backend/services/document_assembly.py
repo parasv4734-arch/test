@@ -212,6 +212,8 @@ class DocumentAssemblyService:
         body_template_str = filled_variables.get("_template_body_override") or (template.body_template if template else "")
         jinja_template = Template(body_template_str)
         compiled_text = jinja_template.render(**filled_variables)
+        if filled_variables.get("_appended_clause_texts"):
+            compiled_text += filled_variables["_appended_clause_texts"]
 
         # 3. Create formatted .docx using python-docx
         doc = docx.Document()

@@ -8,7 +8,10 @@ from typing import List
 from datetime import datetime
 
 import docx
-import fitz  # PyMuPDF
+try:
+    import fitz  # PyMuPDF
+except ImportError:
+    fitz = None
 from PIL import Image, ImageFilter
 import pytesseract
 from pytesseract import Output
@@ -120,6 +123,8 @@ class ResearchFilePipeline:
             return "\n\n".join(output_parts)
 
         elif fmt == "PDF":
+            if fitz is None:
+                raise ImportError("PyMuPDF (fitz) is not installed or failed to load. Please wait for installation to complete.")
             # Try digital PDF extraction first
             pdf_doc = fitz.open(file_path)
             pages_text = []

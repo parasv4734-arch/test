@@ -11,7 +11,7 @@ import ProfileMenu from "@/components/ProfileMenu";
 import NotificationMenu from "@/components/NotificationMenu";
 import { Loader2, Plus, X, FolderGit2, AlertTriangle, CheckCircle, Shield, Briefcase, FileText, RefreshCw, Trash2, UserCheck, Users } from 'lucide-react';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 function DiligenceDashboard() {
   const router = useRouter();

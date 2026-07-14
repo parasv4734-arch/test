@@ -1,0 +1,29 @@
+[
+  {
+    "serial_number": 4,
+    "court_room_number": "12",
+    "presiding_judge": "HON'BLE MR. JUSTICE MANOJ MISRA, HON'BLE MR. JUSTICE SHREE CHANDRASHEKHAR",
+    "item_number": "4",
+    "case_category": "[BAIL MATTERS]",
+    "petitioner": "SURENDER KUMAR",
+    "respondent": "STATE OF HIMACHAL PRADESH",
+    "petitioner_advocate": "AJAY MARWAH",
+    "raw_case_number": "SLP(CRL) NO. 11889/2026 II-C",
+    "ias": [
+      "IA No. 186251/2026 - EXEMPTION FROM FILING C/C OF THE IMPUGNED JUDGMENT",
+      "IA No. 186254/2026 - EXEMPTION FROM FILING O.T."
+    ]
+  },
+  {
+    "serial_number": 1,
+    "court_room_number": "1",
+    "presiding_judge": "HON'BLE THE CHIEF JUSTICE, HON'BLE MR. JUSTICE J.B. PARDIWALA",
+    "item_number": "1",
+    "case_category": "[FRESH MATTERS]",
+    "petitioner": "ANKIT SHARMA",
+    "respondent": "STATE OF UTTAR PRADESH AND ANR.",
+    "petitioner_advocate": "TOM JOSEPH",
+    "raw_case_number": "Diary No. 9401-2026 II",
+    "ias": []
+  }
+]

@@ -13,7 +13,7 @@ export async function POST(
 
     const { id } = await params;
 
-    const apiBase = process.env.BACKEND_API_BASE || "http://localhost:8000";
+    const apiBase = process.env.BACKEND_API_BASE || "http://127.0.0.1:8000";
     const authHeader = request.headers.get("authorization") || "";
 
     const res = await fetch(`${apiBase}/contracts/${id}/disagree-changes`, {

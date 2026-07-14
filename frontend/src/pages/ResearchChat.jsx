@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import useResearchStream from '../hooks/useResearchStream';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 const RESEARCH_TYPE_LABELS = {
   "CaseLaw": "Case Law Research",

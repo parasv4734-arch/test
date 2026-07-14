@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently -n \"next,backend\" -c \"blue,magenta\" \"next dev\" \"python -m uvicorn main:app --host 127.0.0.1 --port 8000 --app-dir backend --reload\"",
+    "dev": "concurrently -n \"next,backend\" -c \"blue,magenta\" \"next dev\" \"python backend/run_server.py\"",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Loader2, RefreshCw, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 // A sync run is considered stale/abandoned if it's been Running for more than 5 minutes
 const STALE_RUN_THRESHOLD_MS = 5 * 60 * 1000;

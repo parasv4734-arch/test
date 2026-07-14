@@ -4,7 +4,7 @@ import {
   CheckCircle, HelpCircle, Clock, Mail, Globe, Users 
 } from 'lucide-react';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 export default function CauseListConfig() {
   const [advocates, setAdvocates] = useState([]);

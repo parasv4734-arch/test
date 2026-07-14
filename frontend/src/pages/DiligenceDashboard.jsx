@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Plus, X, FolderGit2, AlertTriangle, CheckCircle, Shield, Briefcase, FileText } from 'lucide-react';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 export default function DiligenceDashboard() {
   const navigate = useNavigate();

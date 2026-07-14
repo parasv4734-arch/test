@@ -60,6 +60,7 @@ from models.legal_research import (
     PromptVersion,
     ResearchAnalytics,
 )
+import models.contracts
 
 __all__ = [
     "Base",
@@ -119,4 +120,5 @@ __all__ = [
     "PromptVersion",
     "ResearchAnalytics",
 ]
+
 

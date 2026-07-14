@@ -21,6 +21,8 @@ from models.clm import Base
 import models.core
 import models.cause_list
 import models.diligence
+import models.contracts
+
 
 target_metadata = Base.metadata
 

@@ -12,7 +12,7 @@ import NotificationMenu from "@/components/NotificationMenu";
 import Modal from '@/components/Modal';
 import SyncControlPanel from '../../court-board/SyncControlPanel';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 export default function CauseListConfigPage() {
   const router = useRouter();

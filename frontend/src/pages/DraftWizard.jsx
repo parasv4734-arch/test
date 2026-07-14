@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FileText, ArrowRight, ArrowLeft, Loader2, Download, 
-  Send, CheckCircle, HelpCircle, FileCheck, Layers
+  Send, CheckCircle, HelpCircle, FileCheck, Layers, BookOpen
 } from 'lucide-react';
 
-const API_BASE = "http://localhost:8000";
+const API_BASE = "http://127.0.0.1:8000";
 
 // Pre-seeded matters for selection dropdown (high fidelity, avoids empty inputs)
 const SEEDED_MATTERS = [
@@ -44,6 +44,9 @@ export default function DraftWizard() {
   const [saveTemplateLoading, setSaveTemplateLoading] = useState(false);
   const [saveTemplateSuccess, setSaveTemplateSuccess] = useState(false);
 
+  const [selectedClauses, setSelectedClauses] = useState([]);
+  const [availableClauses, setAvailableClauses] = useState([]);
+
   // Fetch templates on mount
   useEffect(() => {
     async function fetchTemplates() {
@@ -61,7 +64,24 @@ export default function DraftWizard() {
         setError(err.message);
       }
     }
+    async function fetchClauses() {
+      try {
+        const token = localStorage.getItem("lexdocx_token");
+        const res = await fetch(`${API_BASE}/drafting/clauses/`, {
+          headers: {
+            "Authorization": `Bearer ${token}`
+          }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) setAvailableClauses(data);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
     fetchTemplates();
+    fetchClauses();
   }, []);
 
   // Handle template card selection
@@ -158,7 +178,8 @@ export default function DraftWizard() {
       title: contractDetails.title,
       counterparty_name: contractDetails.counterparty_name,
       counterparty_email: contractDetails.counterparty_email,
-      variables: variablesForm
+      variables: variablesForm,
+      clause_ids: selectedClauses
     };
 
     try {
@@ -564,6 +585,43 @@ export default function DraftWizard() {
                 )}
               </div>
             )}
+
+            {/* Clause Library Additions */}
+            <div className="bg-slate-950/40 p-5 rounded-xl border border-slate-800 flex flex-col gap-4">
+              <h3 className="text-xs uppercase font-bold text-slate-400 tracking-wider flex items-center gap-1.5">
+                <BookOpen size={14} className="text-[#bd8a12]" /> 3. Clause Library Additions
+              </h3>
+              <p className="text-[10px] text-slate-500">Select any library standard clauses to append to this contract.</p>
+              {availableClauses.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">No standard clauses available in library.</p>
+              ) : (
+                <div className="max-h-40 overflow-y-auto flex flex-col gap-2 bg-slate-900/40 p-3 rounded-lg border border-slate-900 pr-1 custom-scrollbar">
+                  {availableClauses.map((c) => {
+                    const isChecked = selectedClauses.includes(c.id);
+                    return (
+                      <label key={c.id} className="flex items-start gap-2.5 bg-slate-900 border border-slate-850 hover:border-slate-700 p-2.5 rounded-lg cursor-pointer transition text-xs text-left">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {
+                            if (isChecked) {
+                              setSelectedClauses(selectedClauses.filter(id => id !== c.id));
+                            } else {
+                              setSelectedClauses([...selectedClauses, c.id]);
+                            }
+                          }}
+                          className="mt-0.5 rounded text-blue-500 w-3.5 h-3.5"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-slate-200 truncate">{c.title}</p>
+                          <p className="text-[9px] text-slate-500 uppercase font-semibold mt-0.5">{c.category}</p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <button
               type="submit"

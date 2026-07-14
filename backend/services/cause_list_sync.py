@@ -101,6 +101,7 @@ class CauseListSyncService:
                     raw_listings = await court_api_service.fetch_with_retry(
                         court_code, advocate.full_legal_name, target_date, run_id, task_db
                     )
+                    court_api_service.save_api_listings_as_markdown(raw_listings, court_code, target_date)
                     return advocate.id, court_code, raw_listings, None
                 except FinalSyncFailure as api_err:
                     # Fallback to web scraping scraper
@@ -132,6 +133,20 @@ class CauseListSyncService:
             # Re-fetch CauseListSyncRun in this session to update
             sync_run = await db.get(CauseListSyncRun, run_id)
             
+            from services.case_matcher import normalize_case_number
+            
+            # Fetch all existing listings for this date once to prevent duplication
+            existing_res = await db.execute(
+                select(DailyCauseListSync.court_code, DailyCauseListSync.raw_case_number, DailyCauseListSync.item_number, DailyCauseListSync.court_room_number)
+                .where(
+                    DailyCauseListSync.sync_date == target_date
+                )
+            )
+            existing_keys = {
+                (r[0], normalize_case_number(r[1]), str(r[2]), str(r[3]))
+                for r in existing_res.all()
+            }
+            
             for res in results:
                 if isinstance(res, Exception):
                     # Gather caught unhandled exceptions
@@ -157,6 +172,16 @@ class CauseListSyncService:
                     courts_succeeded.add(court_code)
                     if raw_listings:
                         for raw in raw_listings:
+                            raw_case = normalize_case_number(raw.get("raw_case_number", ""))
+                            item_num = str(raw.get("item_number", ""))
+                            room_num = str(raw.get("court_room_number", ""))
+                            
+                            key = (court_code, raw_case, item_num, room_num)
+                            if key in existing_keys:
+                                continue
+                            
+                            existing_keys.add(key)
+                            
                             # Parse raw listing
                             listing = court_api_service.parse_raw_listing(
                                 raw, court_code, advocate_id, run_id, target_date

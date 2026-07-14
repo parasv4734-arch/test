@@ -22,7 +22,7 @@ from reportlab.pdfgen import canvas
 
 logger = logging.getLogger("lexdocx.diligence_ai")
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "gsk_YOUR_GROQ_API_KEY_HERE")
+from core.config import GROQ_API_KEY
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
 MODEL = "llama-3.3-70b-versatile"
 
@@ -733,17 +733,21 @@ async def extract_invoice(document_id: uuid.UUID):
         md_text = await ensure_markdown_text(doc, session)
             
         system_prompt = (
-            "Extract invoice data. Return JSON only:\n"
+            "Extract all invoices found in the text. Return a JSON object containing a list of invoices under the 'invoices' key:\n"
             "{\n"
-            "  \"invoice_number\": str,\n"
-            "  \"vendor_name\": str,\n"
-            "  \"invoice_date\": \"YYYY-MM-DD\",\n"
-            "  \"due_date\": \"YYYY-MM-DD or null\",\n"
-            "  \"currency\": str,\n"
-            "  \"total_amount\": float,\n"
-            "  \"tax_amount\": float or null,\n"
-            "  \"line_items\": [\n"
-            "    {\"description\": str, \"qty\": float, \"unit_price\": float, \"total\": float}\n"
+            "  \"invoices\": [\n"
+            "    {\n"
+            "      \"invoice_number\": str,\n"
+            "      \"vendor_name\": str,\n"
+            "      \"invoice_date\": \"YYYY-MM-DD\",\n"
+            "      \"due_date\": \"YYYY-MM-DD or null\",\n"
+            "      \"currency\": str,\n"
+            "      \"total_amount\": float,\n"
+            "      \"tax_amount\": float or null,\n"
+            "      \"line_items\": [\n"
+            "        {\"description\": str, \"qty\": float, \"unit_price\": float, \"total\": float}\n"
+            "      ]\n"
+            "    }\n"
             "  ]\n"
             "}"
         )
@@ -756,7 +760,7 @@ async def extract_invoice(document_id: uuid.UUID):
             ],
             response_format={"type": "json_object"},
             temperature=0.1,
-            max_tokens=2048
+            max_tokens=4096
         )
         
         content = response.choices[0].message.content
@@ -774,25 +778,31 @@ async def extract_invoice(document_id: uuid.UUID):
                 ],
                 response_format={"type": "json_object"},
                 temperature=0.1,
-                max_tokens=2048
+                max_tokens=4096
             )
             parsed = json.loads(correction_response.choices[0].message.content)
 
-        # Handle different response wrappers
+        # Handle different response wrappers to extract a list of invoices
+        invoices_list = []
         if isinstance(parsed, list):
-            if parsed:
-                parsed = parsed[0]
-            else:
-                parsed = {}
+            invoices_list = parsed
         elif isinstance(parsed, dict):
-            if "invoice" in parsed:
-                parsed = parsed["invoice"]
-            elif "invoices" in parsed:
+            if "invoices" in parsed:
                 inv_val = parsed["invoices"]
-                if isinstance(inv_val, list) and inv_val:
-                    parsed = inv_val[0]
+                if isinstance(inv_val, list):
+                    invoices_list = inv_val
                 elif isinstance(inv_val, dict):
-                    parsed = inv_val
+                    invoices_list = [inv_val]
+            elif "invoice" in parsed:
+                inv_val = parsed["invoice"]
+                if isinstance(inv_val, list):
+                    invoices_list = inv_val
+                elif isinstance(inv_val, dict):
+                    invoices_list = [inv_val]
+            else:
+                # Fallback to checking if it is a single invoice dict
+                if any(k in parsed for k in ("invoice_number", "vendor_name", "total_amount", "invoice_date")):
+                    invoices_list = [parsed]
 
         def parse_date(date_str):
             if not date_str or str(date_str).lower() in ('null', 'none', ''):
@@ -804,39 +814,60 @@ async def extract_invoice(document_id: uuid.UUID):
                 except ValueError:
                     continue
             return None
-                 
-        inv_date = parse_date(get_value(parsed, ["invoice_date", "date", "inv_date", "billing_date"])) or datetime.utcnow().date()
-        due_dt = parse_date(get_value(parsed, ["due_date", "due", "payment_due", "pay_by"]))
-        
-        total_amount = clean_float(get_value(parsed, ["total_amount", "total", "amount", "grand_total", "invoice_total", "total_due"])) or 0.0
-        tax_amount = clean_float(get_value(parsed, ["tax_amount", "tax", "tax_total", "gst", "vat"]))
-        
-        inv_num = get_value(parsed, ["invoice_number", "invoice_num", "invoice_no", "invoice", "number", "inv_num", "inv_no"])
-        vendor = get_value(parsed, ["vendor_name", "vendor", "vendorName", "supplier", "supplier_name", "company", "biller"])
-        currency = get_value(parsed, ["currency", "curr"])
-        line_items = get_value(parsed, ["line_items", "items", "details"])
-        
-        invoice = Invoice(
-            id=uuid.uuid4(),
-            project_id=doc.project_id,
-            document_id=document_id,
-            invoice_number=str(inv_num) if inv_num is not None else "UNKNOWN",
-            vendor_name=str(vendor) if vendor is not None else "UNKNOWN",
-            invoice_date=inv_date,
-            due_date=due_dt,
-            currency=str(currency) if currency is not None else "INR",
-            total_amount=total_amount,
-            tax_amount=tax_amount,
-            line_items=line_items if isinstance(line_items, list) else [],
-            payment_status=PaymentStatus.Unpaid,
-            extracted_at=datetime.utcnow()
-        )
-        session.add(invoice)
+
+        saved_invoices = []
+        for parsed_inv in invoices_list:
+            inv_date = parse_date(get_value(parsed_inv, ["invoice_date", "date", "inv_date", "billing_date"])) or datetime.utcnow().date()
+            due_dt = parse_date(get_value(parsed_inv, ["due_date", "due", "payment_due", "pay_by"]))
+            
+            total_amount = clean_float(get_value(parsed_inv, ["total_amount", "total", "amount", "grand_total", "invoice_total", "total_due"])) or 0.0
+            tax_amount = clean_float(get_value(parsed_inv, ["tax_amount", "tax", "tax_total", "gst", "vat"]))
+            
+            inv_num = get_value(parsed_inv, ["invoice_number", "invoice_num", "invoice_no", "invoice", "number", "inv_num", "inv_no"])
+            vendor = get_value(parsed_inv, ["vendor_name", "vendor", "vendorName", "supplier", "supplier_name", "company", "biller"])
+            currency = get_value(parsed_inv, ["currency", "curr"])
+            line_items = get_value(parsed_inv, ["line_items", "items", "details"])
+            
+            invoice = Invoice(
+                id=uuid.uuid4(),
+                project_id=doc.project_id,
+                document_id=document_id,
+                invoice_number=str(inv_num) if inv_num is not None else "UNKNOWN",
+                vendor_name=str(vendor) if vendor is not None else "UNKNOWN",
+                invoice_date=inv_date,
+                due_date=due_dt,
+                currency=str(currency) if currency is not None else "INR",
+                total_amount=total_amount,
+                tax_amount=tax_amount,
+                line_items=line_items if isinstance(line_items, list) else [],
+                payment_status=PaymentStatus.Unpaid,
+                extracted_at=datetime.utcnow()
+            )
+            session.add(invoice)
+            saved_invoices.append(invoice)
+            
+        if not saved_invoices:
+            # Fallback if no invoices were parsed
+            fallback_invoice = Invoice(
+                id=uuid.uuid4(),
+                project_id=doc.project_id,
+                document_id=document_id,
+                invoice_number="UNKNOWN",
+                vendor_name="UNKNOWN",
+                invoice_date=datetime.utcnow().date(),
+                due_date=None,
+                currency="INR",
+                total_amount=0.0,
+                tax_amount=None,
+                line_items=[],
+                payment_status=PaymentStatus.Unpaid,
+                extracted_at=datetime.utcnow()
+            )
+            session.add(fallback_invoice)
+            saved_invoices.append(fallback_invoice)
+
         await session.commit()
-        
-        stmt = select(Invoice).where(Invoice.id == invoice.id)
-        res = await session.execute(stmt)
-        return res.scalar_one()
+        return saved_invoices
 
 
 # ─── AI Service 4: Extract Bank Statement ───

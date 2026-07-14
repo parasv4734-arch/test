@@ -343,17 +343,37 @@ async def get_project(project_id: uuid.UUID, db: AsyncSession = Depends(get_db),
 
         if doc.document_type == "Invoice":
             inv_stmt = select(Invoice).where(Invoice.document_id == doc.id)
-            invoice = (await db.execute(inv_stmt)).scalar_one_or_none()
-            if invoice:
+            invoices_res = await db.execute(inv_stmt)
+            invoices_db = invoices_res.scalars().all()
+            if invoices_db:
+                # Aggregate info for display
+                invoice_number = ", ".join(inv.invoice_number for inv in invoices_db if inv.invoice_number)
+                vendor_name = ", ".join(set(inv.vendor_name for inv in invoices_db if inv.vendor_name))
+                invoice_dates = sorted(list(set(inv.invoice_date.isoformat() for inv in invoices_db if inv.invoice_date)))
+                invoice_date_str = ", ".join(invoice_dates) if invoice_dates else None
+                
+                due_dates = sorted(list(set(inv.due_date.isoformat() for inv in invoices_db if inv.due_date)))
+                due_date_str = ", ".join(due_dates) if due_dates else None
+                
+                currency = invoices_db[0].currency if invoices_db else "INR"
+                total_amount = float(sum(inv.total_amount for inv in invoices_db if inv.total_amount is not None))
+                tax_amount = float(sum(inv.tax_amount for inv in invoices_db if inv.tax_amount is not None))
+                
+                # Combine all line items
+                combined_line_items = []
+                for inv in invoices_db:
+                    if isinstance(inv.line_items, list):
+                        combined_line_items.extend(inv.line_items)
+
                 doc_dict["invoice_metadata"] = {
-                    "invoice_number": invoice.invoice_number,
-                    "vendor_name": invoice.vendor_name,
-                    "invoice_date": invoice.invoice_date.isoformat() if invoice.invoice_date else None,
-                    "due_date": invoice.due_date.isoformat() if invoice.due_date else None,
-                    "currency": invoice.currency,
-                    "total_amount": float(invoice.total_amount) if invoice.total_amount is not None else 0.0,
-                    "tax_amount": float(invoice.tax_amount) if invoice.tax_amount is not None else None,
-                    "line_items": invoice.line_items
+                    "invoice_number": invoice_number,
+                    "vendor_name": vendor_name,
+                    "invoice_date": invoice_date_str,
+                    "due_date": due_date_str,
+                    "currency": currency,
+                    "total_amount": total_amount,
+                    "tax_amount": tax_amount,
+                    "line_items": combined_line_items
                 }
         elif doc.document_type == "BankStatement":
             tx_count_stmt = select(func.count(BankTransaction.id)).where(BankTransaction.document_id == doc.id)
@@ -826,19 +846,28 @@ async def trigger_invoice_extraction(
     assert_diligence_access(project, current_user)
     
     try:
-        invoice = await extract_invoice(document_id)
+        invoices = await extract_invoice(document_id)
         doc_stmt = select(DiligenceDocument).where(DiligenceDocument.id == document_id)
         doc_res = await db.execute(doc_stmt)
         doc = doc_res.scalar_one_or_none()
         if doc:
             doc.status = "Complete"
             await db.commit()
-        return {
-            "id": str(invoice.id),
-            "invoice_number": invoice.invoice_number,
-            "vendor_name": invoice.vendor_name,
-            "total_amount": float(invoice.total_amount)
-        }
+        if invoices:
+            first_invoice = invoices[0]
+            return {
+                "id": str(first_invoice.id),
+                "invoice_number": first_invoice.invoice_number,
+                "vendor_name": first_invoice.vendor_name,
+                "total_amount": float(first_invoice.total_amount)
+            }
+        else:
+            return {
+                "id": "",
+                "invoice_number": "UNKNOWN",
+                "vendor_name": "UNKNOWN",
+                "total_amount": 0.0
+            }
     except Exception as e:
         doc_stmt = select(DiligenceDocument).where(DiligenceDocument.id == document_id)
         doc_res = await db.execute(doc_stmt)
