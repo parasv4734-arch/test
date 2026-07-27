@@ -112,7 +112,7 @@ export default function PipelineStatusBadge({ run, onDismiss }: { run: RunData |
     return (
       <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3 mb-6">
         <XCircle size={16} className="text-red-600 shrink-0" />
-        <span className="text-red-800 font-semibold text-sm flex-1">✗ Pipeline Failed. Admin alerted.</span>
+        <span className="text-red-800 font-semibold text-sm flex-1">✗ Pipeline Failed — see sync log for details.</span>
         <button onClick={dismiss} className="text-red-600 hover:text-red-800 transition bg-transparent border-none cursor-pointer">
           <X size={14} />
         </button>

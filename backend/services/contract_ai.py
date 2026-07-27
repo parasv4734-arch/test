@@ -16,7 +16,7 @@ from models.contracts import (
 
 logger = logging.getLogger("lexdocx.services.contract_ai")
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 
 def parse_json_from_llm(raw_text: str) -> Dict[str, Any]:
     """Helper to extract and parse JSON from LLM markdown response."""
@@ -50,7 +50,7 @@ async def draft_from_scratch(
     user,
     db: AsyncSession
 ) -> str:
-    """Drafts a complete contract from scratch using Groq Llama 3.3 70B."""
+    """Drafts a complete contract from scratch using Groq GPT-OSS 120B."""
     # Search guidelines from vector store
     retrieved_guidelines = ""
     try:

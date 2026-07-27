@@ -32,7 +32,7 @@ export default function PricingPage() {
                 <p className="text-xs text-[#545f72] mt-2 leading-relaxed">Core practice management for the focused professional.</p>
               </div>
               <div>
-                <span className="text-4xl md:text-5xl font-bold text-[#031635]">$199</span>
+                <span className="text-4xl md:text-5xl font-bold text-[#031635]">$50</span>
                 <span className="text-xs text-[#545f72]"> / mo</span>
               </div>
               <ul className="space-y-3 p-0 list-none m-0 text-xs">
@@ -74,7 +74,7 @@ export default function PricingPage() {
                 <p className="text-xs text-[#545f72] mt-2 leading-relaxed">AI Hub + Automated Billing for high-velocity firms.</p>
               </div>
               <div>
-                <span className="text-4xl md:text-5xl font-bold text-[#031635]">$499</span>
+                <span className="text-4xl md:text-5xl font-bold text-[#031635]">$100</span>
                 <span className="text-xs text-[#545f72]"> / mo</span>
               </div>
               <ul className="space-y-3 p-0 list-none m-0 text-xs">

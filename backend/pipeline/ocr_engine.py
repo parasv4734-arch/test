@@ -1,5 +1,8 @@
 import os
-import fitz
+try:
+    import fitz  # PyMuPDF
+except ImportError:
+    fitz = None
 import cv2
 import numpy as np
 import pdfplumber

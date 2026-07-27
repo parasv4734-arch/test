@@ -17,6 +17,52 @@ from models.cause_list import CourtRegistry, CauseListSyncRun, DailyCauseListSyn
 from core.exceptions import CourtAPIError, FinalSyncFailure, ScrapeFallbackError
 
 
+# ── Advocate name matching ──────────────────────────────────────────────────
+# Cause lists print advocate names with honorifics ("MR.", "SR. ADV.", "AOR"),
+# inconsistent spacing/punctuation, and sometimes multiple advocates on one
+# line. A plain substring/fuzzy check against the raw text was too strict and
+# silently dropped genuine matches (e.g. "Paras Verma" registered but the
+# cause list prints "Mr. Paras Verma, Adv." or "P. VERMA & ANR.").
+_HONORIFIC_RE = re.compile(
+    r'\b(mr|mrs|ms|miss|dr|shri|smt|sh|sr|jr|adv|advs?|aor|and|anr|ors?|senior|advocate|advocates|for)\b\.?',
+    re.IGNORECASE
+)
+
+
+def _normalize_advocate_name(name: str) -> str:
+    if not name:
+        return ""
+    n = name.lower()
+    n = _HONORIFIC_RE.sub(' ', n)
+    n = re.sub(r'[^a-z\s]', ' ', n)
+    n = re.sub(r'\s+', ' ', n).strip()
+    return n
+
+
+def _advocate_name_matches(registered_name: str, extracted_text: str, threshold: float = 0.6) -> bool:
+    """
+    Robust match between a firm's registered advocate full_legal_name and text
+    extracted from a live cause list. Checks, in order of strictness:
+      1. normalized substring containment (either direction)
+      2. shared meaningful name token (e.g. surname overlap)
+      3. fuzzy ratio fallback
+    """
+    reg = _normalize_advocate_name(registered_name)
+    ext = _normalize_advocate_name(extracted_text)
+    if not reg or not ext:
+        return False
+
+    if reg in ext or ext in reg:
+        return True
+
+    reg_tokens = {t for t in reg.split() if len(t) > 2}
+    ext_tokens = {t for t in ext.split() if len(t) > 2}
+    if reg_tokens and (reg_tokens & ext_tokens):
+        return True
+
+    return SequenceMatcher(None, reg, ext).ratio() >= threshold
+
+
 def get_failure_type(err: Exception) -> FailureType:
     err_str = str(err).lower()
     if isinstance(err, asyncio.TimeoutError) or "timeout" in err_str:
@@ -209,12 +255,13 @@ class CourtAPIService:
                 with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
                     for page in pdf.pages:
                         pw = page.width  # full page width
-                        # Column boundaries (fraction of page width)
-                        # Col A: SNo + Case No    (0% – 45%)
-                        # Col B: Petitioner/Resp  (45% – 78%)
-                        # Col C: Advocate         (78% – 100%)
-                        A_MAX = pw * 0.44
-                        B_MAX = pw * 0.77
+                        # Column boundaries (fraction of page width), calibrated against a
+                        # real SC cause list PDF:
+                        # Col A: SNo + Case No    (0% – 22%)
+                        # Col B: Petitioner/Resp  (22% – 72%)
+                        # Col C: Advocate         (72% – 100%)
+                        A_MAX = pw * 0.22
+                        B_MAX = pw * 0.72
 
                         words = page.extract_words(x_tolerance=3, y_tolerance=3)
                         if not words:
@@ -489,6 +536,16 @@ class CourtAPIService:
             "respondent": respondent,
             "petitioner_advocate": petitioner_advocate,
             "raw_case_number": re.sub(r'\s+', ' ', raw_case_number).strip(),
+            # Full combined text of the entry (all three columns, every line).
+            # Used as a matching fallback when a court's PDF layout doesn't
+            # cleanly separate into columns (see DHC below) and the isolated
+            # advocate_col comes back empty even though the advocate's name
+            # is genuinely present somewhere in the entry.
+            "raw_entry_text": " ".join(filter(None, [
+                case_data.get("petitioner_col", ""),
+                case_data.get("advocate_col", ""),
+                " ".join(respondent_lines),
+            ])).strip(),
         }
 
     def convert_pdf_to_md_pages(self, pdf_bytes: bytes) -> List[str]:
@@ -504,8 +561,15 @@ class CourtAPIService:
             with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
                 for page_idx, page in enumerate(pdf.pages):
                     pw = page.width
-                    A_MAX = pw * 0.30
-                    B_MAX = pw * 0.70
+                    # Calibrated against a real SC cause list PDF (10-07-2026, Court No. 11):
+                    # Col A (SNo + Case No, e.g. "1  Diary No. 9401-2026" / "II") ends around
+                    # ~20% of page width; Col B (Petitioner/Respondent + IA lines) runs to
+                    # ~72%; Col C (single advocate name) is the remainder. Previous values
+                    # (30%/70% here, and a *different* 44%/77% pair elsewhere in this file)
+                    # were both measured wrong and were misclassifying petitioner names into
+                    # the case-number column.
+                    A_MAX = pw * 0.22
+                    B_MAX = pw * 0.72
                     
                     words = page.extract_words(x_tolerance=3, y_tolerance=3)
                     if not words:
@@ -632,17 +696,23 @@ class CourtAPIService:
 
         raw_listings = []
         for list_type, pdf_bytes in downloaded_pdfs.items():
-            pages_md = self.convert_pdf_to_md_pages(pdf_bytes)
+            # pdfplumber word-position extraction is CPU-bound and synchronous.
+            # Running it inline on the event loop freezes every other concurrent
+            # request (including simple DB reads) for as long as it takes to
+            # process every page — which for a large PDF can be tens of seconds.
+            # asyncio.to_thread moves that work off the event loop.
+            pages_md = await asyncio.to_thread(self.convert_pdf_to_md_pages, pdf_bytes)
             logger.info(f"Successfully converted SC {list_type} PDF to {len(pages_md)} markdown pages.")
-            
+
+            # Extract court room / judges per page first (cheap, local regex work).
+            page_meta = []
             current_court_room = "—"
             current_judges = "—"
-            
-            for page_idx, page_text in enumerate(pages_md):
+            for page_text in pages_md:
                 room_match = re.search(r"COURT\s+NO\.\s*:\s*(\w+)", page_text, re.IGNORECASE)
                 if room_match:
                     current_court_room = room_match.group(1).strip()
-                    
+
                 judges_match = re.search(r"HON'BLE\s+(?:MR\.|MS\.)?\s*JUSTICE\s+([^\n|]+)", page_text, re.IGNORECASE)
                 if judges_match:
                     judges_list = []
@@ -656,43 +726,106 @@ class CourtAPIService:
                                 judges_list.append(j_name)
                     if judges_list:
                         current_judges = ", ".join(judges_list)
-                        
+
+                page_meta.append((page_text, current_court_room, current_judges))
+
+            # Extraction calls to Groq were previously issued one page at a time,
+            # strictly sequential and awaited in order. For a cause list with
+            # dozens of pages, that alone can take several minutes and — combined
+            # with the synchronous PDF parsing above — was the main reason a sync
+            # looked like it hung forever. Run them concurrently instead, capped
+            # so we don't hammer the Groq API or trip rate limits.
+            import groq
+            groq_client = groq.AsyncGroq(api_key=os.environ.get("GROQ_API_KEY"))
+            semaphore = asyncio.Semaphore(5)
+
+            async def _extract_page(page_text: str, court_room: str, judges: str):
                 prompt = (
-                    "Analyze the provided Supreme Court Cause List markdown page.\n"
-                    "Extract all case listings as a JSON object with a 'listings' key containing an array.\n\n"
-                    "For each listing, extract:\n"
+                    "You are extracting case listings from a Supreme Court of India Daily Cause "
+                    "List, converted to a 3-column markdown table (Column A = case info, "
+                    "Column B = parties, Column C = advocate). The real structure looks like "
+                    "this:\n\n"
+                    "- Lines like 'SUPREME COURT OF INDIA', the appreciation notice, 'DAILY "
+                    "CAUSE LIST FOR DATED : ...', 'COURT NO. : ...', bench-type lines (e.g. "
+                    "'PARTIAL COURT WORKING DAYS BENCH'), 'HON'BLE MR./MS. JUSTICE ...' judge "
+                    "names, '(TIME : ...)', and 'NOTE :-' lines are page furniture — never "
+                    "case entries. Do not extract them as listings.\n"
+                    "- Section headers such as 'MISCELLANEOUS HEARING', '[BAIL MATTERS]', "
+                    "'[FRESH CIVIL MATTERS]', '[FRESH CRIMINAL MATTERS]' etc. are category "
+                    "labels that apply to every case entry until the next such header — use "
+                    "the header text as 'case_category' for those entries (e.g. 'Bail Matters').\n"
+                    "- The table header row itself ('SNo. Case No.' / 'Petitioner / Respondent' "
+                    "/ 'Petitioner/Respondent Advocate') is a label row, not data.\n"
+                    "- Each case entry starts in Column A with an integer serial number "
+                    "followed by a case reference, e.g. '1 Diary No. 9401-2026' or "
+                    "'3 SLP(Crl) No. 11928/2026'. On the next line, Column A often has a "
+                    "standalone roman-numeral bench code (e.g. 'II', 'II-A', 'II-D', 'III-B') "
+                    "— append this to the case number with a space, e.g. "
+                    "'Diary No. 9401-2026 II', to form 'raw_case_number'.\n"
+                    "- Column B holds, in order: the petitioner's name (ALL CAPS), then the "
+                    "word 'Versus' on its own line, then the respondent's name (ALL CAPS, may "
+                    "span multiple lines, may end with 'AND ANR.'/'AND ORS.'), then zero or "
+                    "more lines starting with 'IA No. <number>/<year> - <description>' — these "
+                    "are interlocutory applications attached to the case. Collect ALL such "
+                    "lines into the 'ias' array. Do NOT let IA lines leak into 'respondent'.\n"
+                    "- Column C holds a single advocate name (the petitioner's advocate), "
+                    "typically one to three words, appearing once per case entry aligned with "
+                    "its first line. It does not repeat for each IA line.\n"
+                    "- If Column C is blank for a row that's clearly a continuation (IA lines, "
+                    "wrapped respondent text, bench-code line), that's expected — do not treat "
+                    "it as a new case.\n\n"
+                    "Worked example of the pattern (structure only, not real case data):\n"
+                    "Row: '1 | Diary No. 9401-2026 |' → new entry, serial_number=1\n"
+                    "Row: '| II |' → bench code, append to case number\n"
+                    "Row: '| ANKIT SHARMA | TOM JOSEPH' → petitioner + advocate\n"
+                    "Row: '| Versus |' → switch to respondent\n"
+                    "Row: '| STATE OF UTTAR PRADESH AND ANR. |' → respondent\n"
+                    "Row: '| IA No. 188397/2026 - CONDONATION OF DELAY IN FILING |' → append to ias[]\n"
+                    "→ Result: {\"serial_number\": 1, \"raw_case_number\": \"Diary No. 9401-2026 II\", "
+                    "\"petitioner\": \"ANKIT SHARMA\", \"respondent\": \"STATE OF UTTAR PRADESH AND ANR.\", "
+                    "\"petitioner_advocate\": \"TOM JOSEPH\", \"ias\": [\"IA No. 188397/2026 - CONDONATION OF DELAY IN FILING\"]}\n\n"
+                    "Now extract every real case listing on this page as a JSON object with a "
+                    "'listings' key containing an array. For each listing, extract exactly these fields:\n"
                     "1. 'serial_number': integer\n"
-                    "2. 'item_number': string\n"
-                    "3. 'case_category': string\n"
+                    "2. 'item_number': string (same as serial_number, as string)\n"
+                    "3. 'case_category': string (the section header this entry falls under)\n"
                     "4. 'petitioner': string\n"
                     "5. 'respondent': string\n"
                     "6. 'petitioner_advocate': string\n"
-                    "7. 'raw_case_number': string\n"
+                    "7. 'raw_case_number': string (case type + number + bench code)\n"
                     "8. 'ias': array of strings\n\n"
-                    "Return ONLY valid JSON. Output ONLY valid JSON.\n"
+                    "Return ONLY valid JSON, no commentary, no markdown fences.\n"
                     f"Page Content:\n{page_text}"
                 )
-                
-                try:
-                    import groq
-                    client = groq.AsyncGroq(api_key=os.environ.get("GROQ_API_KEY"))
-                    response = await client.chat.completions.create(
-                        model="llama-3.3-70b-versatile",
-                        messages=[{"role": "system", "content": "You are a precise JSON extractor. Output ONLY valid JSON."}, {"role": "user", "content": prompt}],
-                        temperature=0.0,
-                        response_format={"type": "json_object"}
-                    )
-                    raw_json_str = response.choices[0].message.content
-                    res_data = json.loads(raw_json_str)
-                    page_listings = res_data.get("listings", [])
-                    if isinstance(page_listings, list):
-                        for lst in page_listings:
-                            if not lst.get("court_room_number"): lst["court_room_number"] = current_court_room
-                            if not lst.get("presiding_judge"): lst["presiding_judge"] = current_judges
-                            raw_listings.append(lst)
-                except Exception as e:
-                    logger.error(f"Failed to parse page cause list: {e}")
-                    continue
+                async with semaphore:
+                    try:
+                        response = await asyncio.wait_for(
+                            groq_client.chat.completions.create(
+                                model="openai/gpt-oss-120b",
+                                messages=[{"role": "system", "content": "You are a precise JSON extractor. Output ONLY valid JSON."}, {"role": "user", "content": prompt}],
+                                temperature=0.0,
+                                response_format={"type": "json_object"}
+                            ),
+                            timeout=45,
+                        )
+                        raw_json_str = response.choices[0].message.content
+                        res_data = json.loads(raw_json_str)
+                        page_listings = res_data.get("listings", [])
+                        if isinstance(page_listings, list):
+                            for lst in page_listings:
+                                if not lst.get("court_room_number"): lst["court_room_number"] = court_room
+                                if not lst.get("presiding_judge"): lst["presiding_judge"] = judges
+                            return page_listings
+                        return []
+                    except Exception as e:
+                        logger.error(f"Failed to parse page cause list: {e}")
+                        return []
+
+            page_results = await asyncio.gather(
+                *[_extract_page(pt, cr, j) for pt, cr, j in page_meta]
+            )
+            for page_listings in page_results:
+                raw_listings.extend(page_listings)
         return raw_listings
 
     async def _scrape_sc_cause_list(self, advocate_name: str, target_date: date, db: AsyncSession) -> List[Dict[str, Any]]:
@@ -744,17 +877,14 @@ class CourtAPIService:
 
         filtered_listings = []
         for lst in raw_listings:
-            adv_name_lower = advocate_name.lower().strip()
             petitioner_lower = lst.get("petitioner", "").lower().strip()
-            respondent_lower = lst.get("respondent", "").lower().strip()
-            advocate_lower = lst.get("petitioner_advocate", "").lower().strip()
-            
-            # 1. Check advocate name match (fuzzy match or direct inclusion)
-            pet_match = SequenceMatcher(None, petitioner_lower, adv_name_lower).ratio() >= 0.75
-            res_match = SequenceMatcher(None, respondent_lower, adv_name_lower).ratio() >= 0.75
-            adv_match = adv_name_lower in advocate_lower or (adv_name_lower and advocate_lower and SequenceMatcher(None, advocate_lower, adv_name_lower).ratio() >= 0.75)
-            
-            is_match = pet_match or res_match or adv_match
+            advocate_text = lst.get("petitioner_advocate", "") or ""
+
+            # 1. Match against the advocate column (the correct field to check —
+            # matching against petitioner/respondent name was comparing an
+            # advocate's name to a party's name, which will essentially never
+            # match, and was silently hiding genuine listings).
+            is_match = _advocate_name_matches(advocate_name, advocate_text)
             
             # 2. Check if case number or party name matches any Matter in database
             if not is_match:
@@ -829,7 +959,7 @@ class CourtAPIService:
         index_url = f"https://delhihighcourt.nic.in/web/cause-lists/cause-list?field_date_value_1={date_str_ymd}"
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, verify=False, follow_redirects=True) as client:
                 response = await client.get(index_url, headers=headers)
                 if response.status_code != 200:
                     raise ScrapeFallbackError(
@@ -897,7 +1027,7 @@ class CourtAPIService:
         pdf_bytes = None
         successful_url = None
 
-        async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=self.timeout, verify=False, follow_redirects=True) as client:
             for pdf_url in pdf_urls[:3]:  # Try at most 3 URLs to avoid excessive requests
                 try:
                     pdf_resp = await client.get(pdf_url, headers=headers)
@@ -917,15 +1047,34 @@ class CourtAPIService:
             )
 
         # Parse the PDF
-        self._save_raw_markdown(pdf_bytes, court_code, target_date)
-        listings = self._parse_pdf_bytes(pdf_bytes, court_code)
-        if not listings:
+        await asyncio.to_thread(self._save_raw_markdown, pdf_bytes, court_code, target_date)
+        # Same reasoning as the SC parser: word-position PDF extraction is
+        # CPU-bound. DHC's combined cause list PDF can be 20MB+, so doing this
+        # inline would freeze the whole backend for a long stretch.
+        all_listings = await asyncio.to_thread(self._parse_pdf_bytes, pdf_bytes, court_code)
+        if not all_listings:
             raise ScrapeFallbackError(
                 court_code,
                 f"Downloaded Delhi High Court cause list PDF for {date_str_dmy} from "
                 f"{successful_url} but could not extract any case entries. "
                 f"The PDF format may have changed."
             )
+
+        # Filter to cases where the registered advocate actually appears in
+        # the advocate column. DHC's PDF layout doesn't cleanly separate into
+        # the same 3 columns SC uses, so advocate_col frequently comes back
+        # empty even when the advocate genuinely appears in the entry. Falling
+        # back to the full entry text avoids silently dropping every DHC
+        # listing when that happens (which is what was happening before this
+        # fix — DHC was returning zero results regardless of the actual list).
+        listings = []
+        for lst in all_listings:
+            advocate_text = lst.get("petitioner_advocate", "") or ""
+            is_match = _advocate_name_matches(advocate_name, advocate_text)
+            if not is_match:
+                is_match = _advocate_name_matches(advocate_name, lst.get("raw_entry_text", "") or "")
+            if is_match:
+                listings.append(lst)
 
         return listings
 
@@ -1099,9 +1248,13 @@ class CourtAPIService:
 
                 courts_attempted.add(court_code)
 
-                # Try API fetch with retry (or PDF scraper for SC)
+                # Try API fetch with retry (or PDF scraper for SC / DHC)
                 try:
-                    if court_code == "SC":
+                    if court_code in ("SC", "DHC"):
+                        # SC and DHC don't have a working eCourts API integration
+                        # (no ECOURTS_API_KEY / real endpoint configured), so going
+                        # through fetch_with_retry first just burns ~14s of retries
+                        # before falling back anyway. Go straight to the real scraper.
                         raw_listings = await self.scrape_fallback(
                             court_code, advocate.full_legal_name, target_date, db
                         )
@@ -1112,7 +1265,7 @@ class CourtAPIService:
                         self.save_api_listings_as_markdown(raw_listings, court_code, target_date)
                     courts_succeeded.add(court_code)
                 except Exception as err:
-                    if court_code != "SC" and isinstance(err, FinalSyncFailure):
+                    if court_code not in ("SC", "DHC") and isinstance(err, FinalSyncFailure):
                         # API failed completely, try HTML scrape fallback (only for non-SC)
                         try:
                             raw_listings = await self.scrape_fallback(

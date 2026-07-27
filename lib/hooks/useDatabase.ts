@@ -200,6 +200,21 @@ export function useCases() {
     [fetchCases]
   );
 
+  const updateCase = useCallback(
+    async (caseId: string, data: Partial<Pick<CaseData, "status" | "name" | "practiceArea" | "description" | "billingMethod">>) => {
+      const res = await fetch(`/api/cases/${caseId}`, {
+        method: "PATCH",
+        headers: getHeaders(),
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update case");
+      const updated = await res.json();
+      await fetchCases();
+      return updated;
+    },
+    [fetchCases]
+  );
+
   return {
     cases,
     loading,
@@ -209,6 +224,7 @@ export function useCases() {
     assignTeamMember,
     removeTeamMember,
     uploadCaseFiles,
+    updateCase,
   };
 }
 

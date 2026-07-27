@@ -15,13 +15,11 @@ try:
         model = kwargs.get("model")
         # Build the order of models to try
         models_to_try = [model]
-        if model == "llama-3.3-70b-versatile":
-            models_to_try.extend([
-                "llama-3.1-8b-instant",
-                "qwen/qwen3.6-27b",
-                "meta-llama/llama-4-scout-17b-16e-instruct",
-                "qwen/qwen3-32b"
-            ])
+        if model in ("openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-70b-versatile", "llama-3.1-8b-instant"):
+            models_to_try = [
+                "openai/gpt-oss-120b",
+                "gemma2-9b-it",
+            ]
 
         last_err = None
         for current_model in models_to_try:

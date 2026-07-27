@@ -24,7 +24,7 @@ logger = logging.getLogger("lexdocx.diligence_ai")
 
 from core.config import GROQ_API_KEY
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 
 def clean_float(val) -> float | None:
     if val is None or str(val).strip().lower() in ('null', 'none', ''):
@@ -76,7 +76,7 @@ If no risks found, return {"risks": [], "chunk_summary": "..."}"""
 @groq_retry(max_attempts=4, base_delay=2.0)
 async def analyze_chunk(chunk: dict, document_id: uuid.UUID) -> list[dict]:
     """
-    Sends a text chunk to Groq Llama 3.3 70B for risk extraction.
+    Sends a text chunk to Groq GPT-OSS 120B for risk extraction.
     Retries once with correction instruction if the response is malformed JSON.
     """
     messages = [
@@ -1921,4 +1921,137 @@ async def generate_full_report(project_id: uuid.UUID, report_type: str, requeste
         stmt = select(DiligenceReport).where(DiligenceReport.id == report_row.id)
         res = await session.execute(stmt)
         return res.scalar_one()
+
+
+# ─── Master Orchestrator: runs every new intelligence engine in sequence ───
+async def run_full_diligence_suite(project_id: uuid.UUID, db: AsyncSession = None):
+    """
+    Runs the full corporate / regulatory / financial / insolvency / risk-scoring
+    suite for a project. Intended to be called as a background task after all
+    documents in a project have finished uploading (mirrors how analyze_document
+    is already fired via asyncio.create_task from the router layer).
+    """
+    from models.clm import async_session, User, Matter
+    from models.diligence import DiligenceProject, DiligenceDocument
+    from services.rag_engine import build_chunk_index
+    from services.corporate_engine import extract_corporate_profile, detect_share_irregularities
+    from services.regulatory_engine import scan_documents_for_regulatory_alerts
+    from services.financial_engine import extract_financials, detect_financial_red_flags
+    from services.insolvency_engine import extract_insolvency_profile, detect_avoidance_transactions
+    from services.risk_scoring import compute_full_scorecard
+    from services.notifications import NotificationService
+
+    async with async_session() as session:
+        project_res = await session.execute(select(DiligenceProject).where(DiligenceProject.id == project_id))
+        project = project_res.scalar_one_or_none()
+        if not project:
+            logger.error(f"DiligenceProject {project_id} not found; cannot run full diligence suite.")
+            return None
+
+        docs_res = await session.execute(select(DiligenceDocument).where(DiligenceDocument.project_id == project_id))
+        documents = docs_res.scalars().all()
+
+    # Step 1: Build the RAG chunk index first — every other engine reads document
+    # text via ensure_markdown_text() directly rather than the RAG index, but the
+    # chat feature depends on this being built before anyone can query it.
+    try:
+        await build_chunk_index(project_id, db=None)
+    except Exception as e:
+        logger.error(f"RAG chunk indexing failed for project {project_id}: {e}")
+
+    # Step 2: Corporate profile and financials are independent of each other —
+    # run them concurrently.
+    results = await asyncio.gather(
+        extract_corporate_profile(project_id, db=None),
+        extract_financials(project_id, db=None),
+        return_exceptions=True
+    )
+    for r in results:
+        if isinstance(r, Exception):
+            logger.error(f"Diligence suite step failed for project {project_id}: {r}")
+
+    # Step 3: Share irregularities depend on the corporate profile just extracted;
+    # regulatory scan depends on the corporate profile's entity list.
+    try:
+        await detect_share_irregularities(project_id, db=None)
+    except Exception as e:
+        logger.error(f"Share irregularity detection failed for project {project_id}: {e}")
+    try:
+        await scan_documents_for_regulatory_alerts(project_id, db=None)
+    except Exception as e:
+        logger.error(f"Regulatory alert scan failed for project {project_id}: {e}")
+
+    # Step 4: Financial red flags depend on extract_financials having run above.
+    try:
+        from models.diligence import FinancialRiskProfile
+        async with async_session() as session:
+            fin_res = await session.execute(select(FinancialRiskProfile).where(FinancialRiskProfile.project_id == project_id))
+            fin_profile = fin_res.scalar_one_or_none()
+        if fin_profile:
+            await detect_financial_red_flags(fin_profile.id, db=None)
+    except Exception as e:
+        logger.error(f"Financial red flag detection failed for project {project_id}: {e}")
+
+    # Step 5: Insolvency analysis only if CIRP-related documents were uploaded.
+    cirp_keywords = ["cirp", "nclt", "insolvency", "resolution professional", "liquidation", "moratorium"]
+    has_cirp_docs = any(
+        any(k in (d.filename or "").lower() for k in cirp_keywords)
+        for d in documents
+    )
+    if has_cirp_docs:
+        try:
+            await extract_insolvency_profile(project_id, db=None)
+            await detect_avoidance_transactions(project_id, db=None)
+        except Exception as e:
+            logger.error(f"Insolvency analysis failed for project {project_id}: {e}")
+
+    # Step 6: Compute the final scorecard from everything above.
+    try:
+        scorecard = await compute_full_scorecard(project_id, db=None)
+    except Exception as e:
+        logger.error(f"Risk scorecard computation failed for project {project_id}: {e}")
+        return None
+
+    # Step 7: Notify admins + assigned associate, following the same pattern as
+    # _fire_completion_notifications (there is no NotificationService.dispatch_
+    # diligence_complete method in this codebase — that was an incorrect
+    # assumption in the original spec).
+    try:
+        async with async_session() as session:
+            matter_res = await session.execute(select(Matter).where(Matter.id == project.matter_id))
+            matter = matter_res.scalar_one_or_none()
+
+            admins_res = await session.execute(select(User).where(User.role.in_(["ADMIN", "Admin"])))
+            admins = admins_res.scalars().all()
+            recipient_emails = [a.email for a in admins if a.email]
+            if project.assigned_associate_id:
+                assoc_res = await session.execute(select(User).where(User.id == project.assigned_associate_id))
+                assoc = assoc_res.scalar_one_or_none()
+                if assoc and assoc.email:
+                    recipient_emails.append(assoc.email)
+            recipient_emails = list(set(recipient_emails))
+
+            if recipient_emails:
+                classification = scorecard.risk_classification.value if hasattr(scorecard.risk_classification, "value") else str(scorecard.risk_classification)
+                subject = f"[LexDocx Diligence] Full Suite Complete: {project.title}"
+                html_body = f"""
+                <html><body style="font-family: Arial, sans-serif; color: #333; line-height: 1.6;">
+                    <h2 style="color: #031635; border-bottom: 2px solid #031635; padding-bottom: 8px;">LEXDOCX Due Diligence — Full Suite Complete</h2>
+                    <p>The full corporate, regulatory, financial, and insolvency intelligence suite has completed for project: <b>{project.title}</b>{f' (Matter: {matter.name})' if matter else ''}.</p>
+                    <table style="border-collapse: collapse; width: 100%; margin-bottom: 20px;">
+                        <tr><td style="padding: 6px 0; width: 220px;"><b>Overall Risk Score:</b></td><td>{scorecard.overall_risk_score:.1f} / 100</td></tr>
+                        <tr><td style="padding: 6px 0;"><b>Risk Classification:</b></td><td style="font-weight: bold;">{classification}</td></tr>
+                        <tr><td style="padding: 6px 0;"><b>Critical Findings:</b></td><td>{scorecard.critical_count}</td></tr>
+                        <tr><td style="padding: 6px 0;"><b>Data Completeness:</b></td><td>{scorecard.data_completeness:.0f}%</td></tr>
+                    </table>
+                    <p style="font-size: 12px; color: #777; margin-top: 30px; border-top: 1px solid #eee; padding-top: 8px;">LexDocx Due Diligence Automated Notifications System</p>
+                </body></html>
+                """
+                notification_service = NotificationService()
+                for email in recipient_emails:
+                    await notification_service._send_email(email, subject, html_body)
+    except Exception as e:
+        logger.error(f"Failed to dispatch full-suite completion notification for project {project_id}: {e}")
+
+    return scorecard
 

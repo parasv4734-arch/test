@@ -23,7 +23,7 @@ from services.knowledge_base import KnowledgeBaseService
 logger = logging.getLogger("lexdocx.legal_research_ai")
 
 from core.config import GROQ_API_KEY
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
 
@@ -183,11 +183,33 @@ class LegalResearchAIService:
         session_res = await db.execute(session_q)
         session = session_res.scalar_one_or_none()
         research_type_val = session.research_type.value if (session and hasattr(session.research_type, 'value')) else "CaseLaw"
-        
+        msg_type_val = message_type.value if hasattr(message_type, 'value') else str(message_type)
+
+        # Base system prompt: admin-overridable framing tied to the session's research_type
+        # (e.g. "this session concerns Insolvency/IBC matters"), via PromptManager.
         prompt_data = await PromptManager.get_active_prompt(research_type_val, db)
-        base_system_prompt = f"{prompt_data['system_prompt']}\n\n{prompt_data['mode_prompts'].get(research_type_val, '')}"
-        
-        kb_context = await KnowledgeBaseService.inject_into_session_context(session_id, user_query, db)
+        base_system_prompt = prompt_data['system_prompt']
+
+        # Structural template: tied to the message_type the user picked for THIS message
+        # (Case Law / Statute / Argument Framework / Memo / etc pills in the chat bar).
+        # This is what actually determines the shape of the answer, and previously was
+        # never applied — the code only ever looked up session.research_type here, which
+        # doesn't change per-message, and the dict keys didn't even match MessageType's
+        # values, so mode-specific formatting silently never activated.
+        mode_template = MODE_PROMPTS.get(msg_type_val, MODE_PROMPTS.get("Query", ""))
+
+        # If a document is attached, layer in the document-analysis instructions on top
+        # of whichever structural template was selected, rather than only ever using
+        # session.research_type's mode_prompts entry (which frequently had no
+        # DocumentAnalysis content at all for most research types).
+        doc_supplement = f"\n\n{MODE_PROMPTS.get('DocumentAnalysis', '')}" if doc_context else ""
+
+        base_system_prompt = f"{base_system_prompt}\n\n{mode_template}{doc_supplement}"
+
+        kb_context = await KnowledgeBaseService.inject_into_session_context(
+            session_id, user_query, db,
+            doc_filename=doc.original_filename if doc else None
+        )
         final_system_prompt = f"{kb_context}\n\n{base_system_prompt}" if kb_context else base_system_prompt
         
         # 5. Build API messages array (override system message with active prompt + KB context)

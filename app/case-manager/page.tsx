@@ -28,6 +28,7 @@ export default function CaseManager() {
     removeTeamMember: removeTeamMemberApi,
     refetch: refetchCases,
     uploadCaseFiles,
+    updateCase,
   } = useCases();
   const {
     associates: associatesList,
@@ -92,14 +93,49 @@ export default function CaseManager() {
     setTimeout(() => setPulse(false), 500);
   };
 
-  const triggerBroadcast = () => {
+  const triggerBroadcast = async () => {
+    if (!activeCaseObj) return;
     setBroadcastStatus("sending");
-    setTimeout(() => {
+
+    // Previously this was entirely fake — a setTimeout that always claimed
+    // "Email Broadcast Delivered" to Partner/Associate/Client with no actual
+    // email ever sent. Now it genuinely sends via the real /api/emails endpoint
+    // to the client and every assigned team member, and only reports success
+    // if the send actually succeeded.
+    const recipients = [
+      activeCaseObj.client?.email,
+      ...currentTeam.map((m) => m.email),
+    ].filter(Boolean) as string[];
+
+    if (recipients.length === 0) {
+      setBroadcastStatus("idle");
+      showToast("No recipients found for this case (no client email or assigned team).", "error", "error");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/emails", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: recipients.join(", "),
+          subject: `Case Update: ${activeCaseObj.name} (${activeCaseObj.caseNumber})`,
+          body: `This is an automated case status update for ${activeCaseObj.name} (${activeCaseObj.caseNumber}).\n\nCurrent Status: ${activeCaseObj.status}\nPractice Area: ${activeCaseObj.practiceArea}\n\nThis notification was sent to all parties associated with this matter.`,
+          status: "Sent",
+          caseId: activeCaseObj.id,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      const sentEmail = await res.json();
+      if (sentEmail.status === "Failed") {
+        throw new Error(sentEmail.errorMessage || "Email dispatch failed");
+      }
       setBroadcastStatus("sent");
-      setTimeout(() => {
-        setBroadcastStatus("idle");
-      }, 3000);
-    }, 1500);
+      setTimeout(() => setBroadcastStatus("idle"), 3000);
+    } catch (err) {
+      setBroadcastStatus("idle");
+      showToast("Failed to send case update broadcast.", "error", "error");
+    }
   };
 
   const handleAssignAssociate = async () => {
@@ -435,7 +471,21 @@ export default function CaseManager() {
                                   {role !== "ASSOCIATE" && (
                                     <>
                                       <hr className="my-xs border-outline-variant" />
-                                      <button className="w-full text-left px-md py-xs hover:bg-surface-container-low text-body-sm flex items-center gap-sm text-error bg-transparent border-none cursor-pointer" onClick={(e) => { e.stopPropagation(); setShowContextMenu(null); showToast(`Case "${caseItem.name}" archived`, "archive", "warning"); }}>
+                                      <button
+                                        className="w-full text-left px-md py-xs hover:bg-surface-container-low text-body-sm flex items-center gap-sm text-error bg-transparent border-none cursor-pointer"
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          setShowContextMenu(null);
+                                          // Previously this just showed a fake "archived" toast with no
+                                          // backend call at all — the case was never actually changed.
+                                          try {
+                                            await updateCase(caseItem.id, { status: "Closed" });
+                                            showToast(`Case "${caseItem.name}" archived`, "archive", "warning");
+                                          } catch {
+                                            showToast("Failed to archive case", "error", "error");
+                                          }
+                                        }}
+                                      >
                                         <span className="material-symbols-outlined text-[16px]">archive</span> Archive Case
                                       </button>
                                     </>

@@ -279,18 +279,48 @@ export default function FirmCalendar() {
     );
   };
 
-  // Prev / Next Month
-  const prevMonth = () => {
-    setCurrentDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  // Prev / Next — previously these ALWAYS jumped by a full month regardless of
+  // calendarView, even though the header text correctly showed "Week of..." or a
+  // specific day. Clicking the arrows in Week or Day view did nothing useful —
+  // it silently jumped a whole month while claiming (via the header) to be
+  // showing a single week or day. Now navigation actually matches the view.
+  const goToPrevious = () => {
+    setCurrentDate((prev) => {
+      if (calendarView === "week") {
+        const d = new Date(prev);
+        d.setDate(d.getDate() - 7);
+        return d;
+      }
+      if (calendarView === "day") {
+        const d = new Date(prev);
+        d.setDate(d.getDate() - 1);
+        return d;
+      }
+      return new Date(prev.getFullYear(), prev.getMonth() - 1, 1);
+    });
   };
 
-  const nextMonth = () => {
-    setCurrentDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  const goToNext = () => {
+    setCurrentDate((prev) => {
+      if (calendarView === "week") {
+        const d = new Date(prev);
+        d.setDate(d.getDate() + 7);
+        return d;
+      }
+      if (calendarView === "day") {
+        const d = new Date(prev);
+        d.setDate(d.getDate() + 1);
+        return d;
+      }
+      return new Date(prev.getFullYear(), prev.getMonth() + 1, 1);
+    });
   };
 
   const setToday = () => {
-    const d = new Date();
-    setCurrentDate(new Date(d.getFullYear(), d.getMonth(), 1));
+    // Previously this reset to the 1st of the current month regardless of view,
+    // which made "Today" useless in Week/Day view (it wouldn't actually land on
+    // today's date). Now it goes to the real current date.
+    setCurrentDate(new Date());
   };
 
   const monthNames = [
@@ -362,7 +392,15 @@ export default function FirmCalendar() {
       setNewEventAdditionalEmails("");
       setNewEventSendEmails(true);
       setNewEventReminders([120, 1440]);
-      showToast(`Created Event: ${newEventTitle}`, "check_circle", "success");
+      // Previously triggerInvite() was fully built (the animated "Event
+      // Synchronized / Invite Sent" overlay) but never actually called anywhere
+      // in this file — dead code. When the user opts to send email invitations,
+      // show that richer confirmation instead of the generic toast.
+      if (newEventSendEmails) {
+        triggerInvite();
+      } else {
+        showToast(`Created Event: ${newEventTitle}`, "check_circle", "success");
+      }
     } catch (err) {
       showToast("Failed to create event", "error", "error");
     }
@@ -490,6 +528,22 @@ export default function FirmCalendar() {
     });
   }
 
+  // Real "week containing currentDate" — previously Week view just showed
+  // daysArray.slice(firstDayIndex, firstDayIndex + 7), i.e. always the FIRST row
+  // of the month grid, regardless of which day was actually selected. That made
+  // it impossible to ever view week 2, 3, or 4 of a month.
+  const weekStart = new Date(currentDate);
+  weekStart.setDate(currentDate.getDate() - currentDate.getDay());
+  const weekDaysArray = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart);
+    d.setDate(weekStart.getDate() + i);
+    return {
+      day: d.getDate(),
+      isCurrentMonth: d.getMonth() === month,
+      dateString: `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, "0")}-${d.getDate().toString().padStart(2, "0")}`,
+    };
+  });
+
   const getTypeStyles = (type: string) => {
     switch (type) {
       case "discovery":
@@ -568,7 +622,7 @@ export default function FirmCalendar() {
           <section className="flex-grow p-gutter overflow-y-auto custom-scrollbar flex flex-col">
           <div className="flex justify-between items-center mb-md shrink-0">
             <div className="flex items-center gap-sm">
-              <button className="p-xs hover:bg-surface-container-high rounded transition-colors" onClick={prevMonth}>
+              <button className="p-xs hover:bg-surface-container-high rounded transition-colors" onClick={goToPrevious}>
                 <span className="material-symbols-outlined">chevron_left</span>
               </button>
               <h3 className="font-headline-lg text-headline-lg bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent min-w-[200px] text-center drop-shadow-sm font-bold">
@@ -578,7 +632,7 @@ export default function FirmCalendar() {
                   ? `Week of ${monthNames[month]} ${currentDate.getDate()}, ${year}` 
                   : `${monthNames[month]} ${currentDate.getDate()}, ${year}`}
               </h3>
-              <button className="p-xs hover:bg-surface-container-high rounded transition-colors" onClick={nextMonth}>
+              <button className="p-xs hover:bg-surface-container-high rounded transition-colors" onClick={goToNext}>
                 <span className="material-symbols-outlined">chevron_right</span>
               </button>
               <button className="ml-sm font-label-md text-label-md px-sm py-1 border border-outline-variant rounded hover:bg-surface-container-low transition-colors" onClick={setToday}>
@@ -684,20 +738,20 @@ export default function FirmCalendar() {
             {calendarView === "week" && (
               <div className="flex-grow overflow-y-auto p-md space-y-md">
                 <div className="grid grid-cols-7 gap-sm text-center bg-surface-container-low p-sm rounded-lg border border-outline-variant">
-                  {daysArray.slice(firstDayIndex, firstDayIndex + 7).map((cell, idx) => {
+                  {weekDaysArray.map((cell, idx) => {
                     const dayEvents = filteredEvents.filter((e) => e.date === cell.dateString);
                     const isTodayCell = cell.dateString === todayStr;
                     return (
                       <div 
                         key={idx} 
-                        className={`p-sm rounded-lg border cursor-pointer hover:bg-surface-container-low transition-colors ${isTodayCell ? 'border-primary bg-primary-fixed/10' : 'border-outline-variant'}`}
+                        className={`p-sm rounded-lg border cursor-pointer hover:bg-surface-container-low transition-colors ${isTodayCell ? 'border-primary bg-primary-fixed/10' : 'border-outline-variant'} ${!cell.isCurrentMonth ? 'opacity-50' : ''}`}
                         onClick={() => {
                           setSelectedDateForOptions(cell.dateString);
                           setShowDateOptionsModal(true);
                         }}
                       >
                         <p className="font-label-md text-xs uppercase text-on-surface-variant font-bold">
-                          {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][(firstDayIndex + idx) % 7]}
+                          {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][idx]}
                         </p>
                         <p className="font-headline-md text-lg font-bold">{cell.day}</p>
                         <p className="text-[10px] text-primary mt-1 font-semibold">{dayEvents.length} Events</p>
@@ -708,14 +762,14 @@ export default function FirmCalendar() {
 
                 <div className="space-y-sm">
                   <h4 className="font-label-md text-label-md text-secondary uppercase tracking-wider">Weekly Schedule Detailed</h4>
-                  {daysArray.slice(firstDayIndex, firstDayIndex + 7).map((cell, idx) => {
+                  {weekDaysArray.map((cell, idx) => {
                     const dayEvents = filteredEvents.filter((e) => e.date === cell.dateString);
                     const isTodayCell = cell.dateString === todayStr;
                     return (
-                      <div key={idx} className={`p-md border rounded-xl flex gap-md items-start ${isTodayCell ? 'border-primary/50 bg-primary-fixed/5' : 'border-outline-variant bg-surface'}`}>
+                      <div key={idx} className={`p-md border rounded-xl flex gap-md items-start ${isTodayCell ? 'border-primary/50 bg-primary-fixed/5' : 'border-outline-variant bg-surface'} ${!cell.isCurrentMonth ? 'opacity-60' : ''}`}>
                         <div className="w-16 shrink-0 text-center">
                           <p className="font-label-md text-xs text-on-surface-variant">
-                            {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][(firstDayIndex + idx) % 7]}
+                            {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][idx]}
                           </p>
                           <p className="font-headline-md text-xl font-bold">{cell.day}</p>
                         </div>

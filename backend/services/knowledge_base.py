@@ -19,7 +19,7 @@ from models.legal_research import (
 logger = logging.getLogger("lexdocx.services.knowledge_base")
 
 from core.config import GROQ_API_KEY
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
 
 
@@ -407,8 +407,11 @@ class KnowledgeBaseService:
         return list(res.scalars().all())
 
     @classmethod
-    async def inject_into_session_context(cls, session_id: uuid.UUID, query: str, db: AsyncSession) -> str:
-        """Finds top 3 relevant KB entries for the query and formats a context block."""
+    async def inject_into_session_context(
+        cls, session_id: uuid.UUID, query: str, db: AsyncSession,
+        doc_filename: Optional[str] = None
+    ) -> str:
+        """Finds top 5 relevant KB entries for the query and formats a context block."""
         # First search with query
         entries = await cls.search_knowledge_base(query, {}, db)
         
@@ -416,7 +419,7 @@ class KnowledgeBaseService:
         if not entries:
             entries = await cls.search_knowledge_base("", {}, db)
             
-        top_entries = entries[:3]
+        top_entries = entries[:5]
         if not top_entries:
             return ""
 
@@ -444,14 +447,24 @@ class KnowledgeBaseService:
         await db.commit()
 
         kb_block = "\n".join(context_parts)
+        doc_note = ""
+        if doc_filename:
+            doc_note = (
+                f" If information comes from the uploaded document '{doc_filename}', use exactly: "
+                f"[SOURCE:DOC|{doc_filename}|chunk/page or section]. "
+            )
+        else:
+            doc_note = " If information comes from an uploaded document in the session, use: [SOURCE:DOC|filename|chunk/page]. "
+
         citation_instruction = (
             "\n\nCITATION INSTRUCTION: When your answer draws on any of the above KB entries, "
             "you MUST cite the source inline using this EXACT format at the end of the relevant sentence: "
             "[SOURCE:KB_ID|Title|Section] — where KB_ID is the [KB_ID:...] value shown above, "
             "Title is the case/statute title, and Section is the specific section/principle being cited. "
             "Example: The arrest cannot be made mechanically. [SOURCE:abc-123|Arnesh Kumar v. State of Bihar|Ratio Decidendi] "
-            "If information comes from an uploaded document in the session, use: [SOURCE:DOC|filename|chunk/page]. "
-            "NEVER omit these source tags when the information comes from the KB or uploaded documents."
+            + doc_note +
+            "NEVER omit these source tags when the information comes from the KB or uploaded documents. "
+            "Tag EVERY sentence that uses KB or document information, not just the first one."
         )
         return kb_block + citation_instruction
 

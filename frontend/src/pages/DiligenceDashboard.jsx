@@ -184,7 +184,7 @@ export default function DiligenceDashboard() {
             Due Diligence Projects
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Review practice matter transaction risks, verify compliance terms, and audit contract clauses using Llama 3.3.
+            Review practice matter transaction risks, verify compliance terms, and audit contract clauses using GPT-OSS 120B.
           </p>
         </div>
         

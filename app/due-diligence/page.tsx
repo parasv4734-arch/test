@@ -279,7 +279,7 @@ function DiligenceDashboard() {
                 <Shield className="text-[#bd8a12]" size={24} />
                 Due Diligence Projects
               </h3>
-              <p className="font-body-sm text-on-surface-variant">Review matter transaction risks and audit compliance terms using Llama 3.3.</p>
+              <p className="font-body-sm text-on-surface-variant">Review matter transaction risks and audit compliance terms using GPT-OSS 120B.</p>
             </div>
             <div className="flex items-center gap-xs">
               <button

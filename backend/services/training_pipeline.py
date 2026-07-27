@@ -19,7 +19,7 @@ from models.legal_research import (
 logger = logging.getLogger("lexdocx.services.training_pipeline")
 
 from core.config import GROQ_API_KEY
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
 
 

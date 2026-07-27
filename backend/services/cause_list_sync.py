@@ -96,8 +96,13 @@ class CauseListSyncService:
             async with async_session() as task_db:
                 try:
                     logger.info(f"Fetching listings for advocate '{advocate.full_legal_name}' at court '{court_code}'...")
-                    if court_code == "SC":
-                        raise FinalSyncFailure(court_code, 0, "Bypassing API for direct SC scraping.")
+                    if court_code in ("SC", "DHC"):
+                        # Neither SC nor DHC have a working eCourts API integration
+                        # configured (no ECOURTS_API_KEY / real endpoint), so trying
+                        # fetch_with_retry first just burns retries with exponential
+                        # backoff before falling back anyway. Go straight to the
+                        # real scraper for both.
+                        raise FinalSyncFailure(court_code, 0, "Bypassing API for direct SC/DHC scraping.")
                     raw_listings = await court_api_service.fetch_with_retry(
                         court_code, advocate.full_legal_name, target_date, run_id, task_db
                     )

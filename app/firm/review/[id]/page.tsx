@@ -109,7 +109,7 @@ export default function FirmReview() {
     if (analyzing) {
       const steps = [
         "Initializing RAG vector database guidelines...",
-        "Analyzing contract text with Llama-3.3-70b-versatile...",
+        "Analyzing contract text with openai/gpt-oss-120b...",
         "Supervising review findings...",
         "Resolving review discrepancies...",
         "Refinement loop in progress...",
@@ -457,7 +457,7 @@ export default function FirmReview() {
                       <p className="font-bold text-primary text-lg mb-2 tracking-tight">AI Multi-Agent Review</p>
                       <p className="font-semibold text-primary text-sm mb-3 animate-pulse">{loadingStep}</p>
                       <p className="text-xs text-on-surface-variant max-w-sm leading-relaxed">
-                        Our dual-agent Llama-3.3-70b vector system is matching clauses against the standard playbook, identifying business exposures, and resolving conflicts. This takes about 15-30 seconds.
+                        Our dual-agent GPT-OSS 120B vector system is matching clauses against the standard playbook, identifying business exposures, and resolving conflicts. This takes about 15-30 seconds.
                       </p>
                     </div>
                   )}

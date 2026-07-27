@@ -6,7 +6,7 @@ from groq import AsyncGroq
 from langchain_community.vectorstores import FAISS
 
 from core.config import GROQ_API_KEY
-MODEL_NAME = "llama-3.3-70b-versatile"
+MODEL_NAME = "openai/gpt-oss-120b"
 
 
 class MultiAgentContractReviewer:
@@ -68,7 +68,7 @@ class MultiAgentContractReviewer:
         self, contract_text: str, guidelines: str, temperature: float, feedback: Optional[str] = None, previous_review: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        Runs the Reviewer Agent using llama-3.3-70b-versatile via Groq.
+        Runs the Reviewer Agent using openai/gpt-oss-120b via Groq.
         Optionally takes supervisor feedback and a previous review to perform refinement.
         """
         system_prompt = (

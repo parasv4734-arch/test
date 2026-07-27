@@ -1,11 +1,15 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import MarketingNavbar from "@/components/MarketingNavbar";
 import MarketingFooter from "@/components/MarketingFooter";
 
 export default function LandingPage() {
+  const [heroImgError, setHeroImgError] = useState(false);
+  const [legacyImgError, setLegacyImgError] = useState(false);
+  const [zenImgError, setZenImgError] = useState(false);
+
   return (
     <div className="min-h-screen bg-[#fbf8fc] text-[#1b1b1e] font-sans flex flex-col pt-20">
       <MarketingNavbar />
@@ -48,11 +52,48 @@ export default function LandingPage() {
           <div className="w-full lg:w-1/2 relative">
             <div className="absolute -top-12 -right-12 w-64 h-64 bg-[#1a2b4b] opacity-5 rounded-full blur-3xl"></div>
             <div className="relative rounded-xl border border-[#c5c6cf] shadow-lg overflow-hidden bg-white">
-              <img
-                alt="LexDocx Dashboard Mockup"
-                className="w-full h-auto object-cover"
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuAL1lng-MdS3_yDW4UjYopNMkwyoL_5ue_LrLYUfyEurOse8bN0y5mpEPkyP_Wq8FVPWWG96C4XBOx76DISXLp_FHOoVEvLoTlRZIvgre_s9U0ATGYfYXo8x08zjh-mWVA8bt0DsXQeZP0P96Ag1xizRxDHq5mFQPLfxOy9ik-zbKHm0uwDmU1SeXrrzVeSt1cmE-rTB6mB-WvcvXoAFtnj-kxayIdI6m8hjee1OwkrvUsoNU7OKpPmo-TL1bPsLa9sU5z-PRzMrehb"
-              />
+              {!heroImgError ? (
+                <img
+                  alt="LexDocx Dashboard Mockup"
+                  className="w-full h-auto object-cover min-h-[300px]"
+                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuAL1lng-MdS3_yDW4UjYopNMkwyoL_5ue_LrLYUfyEurOse8bN0y5mpEPkyP_Wq8FVPWWG96C4XBOx76DISXLp_FHOoVEvLoTlRZIvgre_s9U0ATGYfYXo8x08zjh-mWVA8bt0DsXQeZP0P96Ag1xizRxDHq5mFQPLfxOy9ik-zbKHm0uwDmU1SeXrrzVeSt1cmE-rTB6mB-WvcvXoAFtnj-kxayIdI6m8hjee1OwkrvUsoNU7OKpPmo-TL1bPsLa9sU5z-PRzMrehb"
+                  onError={() => setHeroImgError(true)}
+                />
+              ) : (
+                <div className="p-6 bg-[#031635] text-white flex flex-col gap-4 min-h-[340px] justify-between">
+                  <div className="flex items-center justify-between border-b border-[#8293b8]/30 pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded bg-[#bd8a12] flex items-center justify-center text-xs font-bold">L</div>
+                      <span className="font-bold text-sm">LexDocx Enterprise Cockpit</span>
+                    </div>
+                    <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-mono">LIVE MATRIX</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="bg-white/10 p-3 rounded-lg border border-white/10">
+                      <p className="text-[10px] text-[#8293b8]">Active Matters</p>
+                      <p className="text-xl font-bold">14 Active</p>
+                    </div>
+                    <div className="bg-white/10 p-3 rounded-lg border border-white/10">
+                      <p className="text-[10px] text-[#8293b8]">Trust Account</p>
+                      <p className="text-xl font-bold">$1.28M</p>
+                    </div>
+                    <div className="bg-white/10 p-3 rounded-lg border border-white/10">
+                      <p className="text-[10px] text-[#8293b8]">Gemini AI Status</p>
+                      <p className="text-xl font-bold text-emerald-400">99.8% Optimal</p>
+                    </div>
+                  </div>
+                  <div className="space-y-2 bg-white/5 p-3 rounded-lg">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-medium text-white/90">Asset Purchase Agreement - Pfizer M&amp;A</span>
+                      <span className="text-amber-300 font-mono text-[10px]">90% Risk Clearance</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="font-medium text-white/90">State of NY v. Harrison - Depositions Ingested</span>
+                      <span className="text-emerald-400 font-mono text-[10px]">Synced</span>
+                    </div>
+                  </div>
+                </div>
+              )}
               {/* Glass Overlay status */}
               <div className="absolute bottom-4 left-4 right-4 bg-white/80 backdrop-blur-md p-4 rounded-lg flex items-center justify-between border border-[#e2e8f0]">
                 <div className="flex items-center gap-2">
@@ -97,12 +138,20 @@ export default function LandingPage() {
                   </li>
                 </ul>
               </div>
-              <div className="mt-8 opacity-50 grayscale">
-                <img
-                  alt="Messy Office Work"
-                  className="rounded-lg h-32 w-full object-cover"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuB4z_Q9DKr-6MdV2jw3IyI5lcarb9wJV4MBvCuG1usTODA_jnlbe903lvnLYgxdOtbmsXv_pexyRtkWmJlY6tYXKghrkD5X-vNtx7DPnBzay-Ra28vpctQrbaL1R05koBdcYw5g5EigYgdsx7xumJh88dXHrpcXB1rjtsRyVrkANU1m5ipNTK3Tr4mvjiY_uCpDfu-mo-GMjTWJIOwOVX7mkGvH0yEIA8HWGGdeTq1MT_N6y6HcsezteFs2_WkZJrOLo3X9P_A_e0Os"
-                />
+              <div className="mt-8 opacity-75">
+                {!legacyImgError ? (
+                  <img
+                    alt="Messy Office Work"
+                    className="rounded-lg h-32 w-full object-cover grayscale"
+                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuB4z_Q9DKr-6MdV2jw3IyI5lcarb9wJV4MBvCuG1usTODA_jnlbe903lvnLYgxdOtbmsXv_pexyRtkWmJlY6tYXKghrkD5X-vNtx7DPnBzay-Ra28vpctQrbaL1R05koBdcYw5g5EigYgdsx7xumJh88dXHrpcXB1rjtsRyVrkANU1m5ipNTK3Tr4mvjiY_uCpDfu-mo-GMjTWJIOwOVX7mkGvH0yEIA8HWGGdeTq1MT_N6y6HcsezteFs2_WkZJrOLo3X9P_A_e0Os"
+                    onError={() => setLegacyImgError(true)}
+                  />
+                ) : (
+                  <div className="rounded-lg h-32 w-full bg-[#fce8e6] border border-[#f5c2c7] p-4 flex flex-col justify-center items-center text-center text-[#ba1a1a]">
+                    <span className="material-symbols-outlined text-3xl mb-1">running_with_errors</span>
+                    <span className="text-xs font-bold uppercase tracking-wider">Disparate Legacy Tools &amp; Manual Friction</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -128,11 +177,19 @@ export default function LandingPage() {
                 </ul>
               </div>
               <div className="mt-8 relative z-10">
-                <img
-                  alt="Modern Legal Office"
-                  className="rounded-lg h-32 w-full object-cover shadow-2xl"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuCBoG36jcnPNcwDxbVfdChukFYUCUKq54cnoZPIfJp7nRcj-xkPrFyKdA05-vV0qpNZP5MjsT45TnutS9o2gke6FguoyGXyHclt6wIxD0YLq1Bf0kG1A82SaCBg_ZVZzmZCQJH8vTDsFKmneE22C-om44g8BiBtpK0FhS21xkgPShfoulMQ_klFYrpPaz20srQbynvqpUqQB9YtuagYtUFnHGUmlVHCBsPSwwn38csAqVT-nHwYjIwK8SyIoKe6idgFDfHOyZXR7x9_"
-                />
+                {!zenImgError ? (
+                  <img
+                    alt="Modern Legal Office"
+                    className="rounded-lg h-32 w-full object-cover shadow-2xl"
+                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuCBoG36jcnPNcwDxbVfdChukFYUCUKq54cnoZPIfJp7nRcj-xkPrFyKdA05-vV0qpNZP5MjsT45TnutS9o2gke6FguoyGXyHclt6wIxD0YLq1Bf0kG1A82SaCBg_ZVZzmZCQJH8vTDsFKmneE22C-om44g8BiBtpK0FhS21xkgPShfoulMQ_klFYrpPaz20srQbynvqpUqQB9YtuagYtUFnHGUmlVHCBsPSwwn38csAqVT-nHwYjIwK8SyIoKe6idgFDfHOyZXR7x9_"
+                    onError={() => setZenImgError(true)}
+                  />
+                ) : (
+                  <div className="rounded-lg h-32 w-full bg-[#031635] border border-[#bd8a12]/40 p-4 flex flex-col justify-center items-center text-center text-[#d8e2ff]">
+                    <span className="material-symbols-outlined text-3xl mb-1 text-[#bd8a12]">auto_awesome</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-white">Unified AI Legal Intelligence Platform</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

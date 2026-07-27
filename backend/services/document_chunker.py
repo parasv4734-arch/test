@@ -2,7 +2,10 @@ import os
 import re
 import PyPDF2
 import docx
-import fitz
+try:
+    import fitz  # PyMuPDF
+except ImportError:
+    fitz = None
 
 class DocumentChunker:
     @staticmethod
@@ -41,6 +44,15 @@ class DocumentChunker:
             with open(file_path, 'r', encoding='utf-8') as f:
                 return f.read()
         elif ext == '.pdf':
+            if fitz is None:
+                # Fallback: use PyPDF2 when fitz is unavailable
+                text_parts = []
+                with open(file_path, 'rb') as f:
+                    reader = PyPDF2.PdfReader(f)
+                    for page_idx, page in enumerate(reader.pages):
+                        page_text = page.extract_text() or ""
+                        text_parts.append(f"## Page {page_idx + 1}\n\n{page_text}\n\n")
+                return "".join(text_parts)
             doc = fitz.open(file_path)
             md_content = []
             

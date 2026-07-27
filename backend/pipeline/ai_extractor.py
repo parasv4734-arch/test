@@ -9,7 +9,7 @@ from typing import List, Dict, Any, Optional
 from groq import AsyncGroq
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 
 logger = logging.getLogger("lexdocx.pipeline.ai_extractor")
 

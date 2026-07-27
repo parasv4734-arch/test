@@ -331,8 +331,21 @@ export default function BillingInvoice({ initialTab }: { initialTab?: string } =
   };
 
   const totalUnbilled = timeLogData.reduce((sum, entry) => sum + (parseFloat(entry.hours) || 0) * (entry.rate || 450), 0);
-  const draftInvoicesCount = cases.filter(c => c.status === "Active").length;
-  const outstandingReceivables = cases.length * 4500;
+  // Previously these were both fake: draftInvoicesCount counted ACTIVE CASES
+  // (not draft invoices at all) and fell back to a hardcoded "14" via `|| 14`,
+  // which also meant a real, legitimate count of 0 draft invoices would have
+  // silently displayed as "14" (0 is falsy in JS). outstandingReceivables was
+  // pure invented arithmetic (cases.length * 4500) with no relation to any
+  // real invoice. Both now come from the real saved-invoice data already
+  // fetched into `savedInvoices`.
+  const draftInvoicesCount = savedInvoices.filter((inv) => inv.status === "Draft").length;
+  const approvedInvoices = savedInvoices.filter((inv) => inv.status === "Approved");
+  const outstandingReceivables = approvedInvoices.reduce((sum, inv) => sum + (inv.total || 0), 0);
+  // Real average billable rate across logged time, replacing a hardcoded
+  // "$450.00/hr" string in the Analytics tab that never reflected actual rates.
+  const totalLoggedHours = timeLogData.reduce((sum, entry) => sum + (parseFloat(entry.hours) || 0), 0);
+  const totalLoggedValue = timeLogData.reduce((sum, entry) => sum + (parseFloat(entry.hours) || 0) * (entry.rate || 450), 0);
+  const avgBillableRate = totalLoggedHours > 0 ? totalLoggedValue / totalLoggedHours : 450;
 
   const filteredTimeLogs = timeLogData.filter((entry) => {
     return (
@@ -1209,10 +1222,10 @@ export default function BillingInvoice({ initialTab }: { initialTab?: string } =
                     <span className="text-on-secondary-container font-label-md text-label-md">Draft Invoices</span>
                     <span className="material-symbols-outlined text-on-primary-container">description</span>
                   </div>
-                  <div className="font-headline-xl text-headline-xl text-primary">{draftInvoicesCount || 14}</div>
+                  <div className="font-headline-xl text-headline-xl text-primary">{draftInvoicesCount}</div>
                   <div className="text-secondary text-[12px] mt-xs">Awaiting review and approval</div>
                 </div>
-                <div className="bg-surface border border-outline-variant p-md rounded-lg hover:shadow-md transition-shadow cursor-pointer" onClick={() => showToast("4 accounts are overdue. Follow-up emails queued.", "warning", "error")}>
+                <div className="bg-surface border border-outline-variant p-md rounded-lg hover:shadow-md transition-shadow cursor-pointer" onClick={() => showToast(`${approvedInvoices.length} approved invoice(s) awaiting client payment.`, "info", "info")}>
                   <div className="flex justify-between items-start mb-xs">
                     <span className="text-on-secondary-container font-label-md text-label-md">Outstanding Receivables</span>
                     <span className="material-symbols-outlined text-error">warning</span>
@@ -1220,7 +1233,7 @@ export default function BillingInvoice({ initialTab }: { initialTab?: string } =
                   <div className="font-headline-xl text-headline-xl text-primary">
                     {outstandingReceivables.toLocaleString(undefined, { style: "currency", currency: "USD" })}
                   </div>
-                  <div className="text-error text-[12px] mt-xs font-semibold">4 Overdue accounts</div>
+                  <div className="text-error text-[12px] mt-xs font-semibold">{approvedInvoices.length} approved invoice{approvedInvoices.length === 1 ? '' : 's'} sent</div>
                 </div>
                 <div className="bg-surface border border-outline-variant p-md rounded-lg hover:shadow-md transition-shadow cursor-pointer" onClick={() => showToast("Trust ledger: $150,000.00 secured", "account_balance", "info")}>
                   <div className="flex justify-between items-start mb-xs">
@@ -1989,8 +2002,8 @@ export default function BillingInvoice({ initialTab }: { initialTab?: string } =
               </div>
               <div className="bg-surface border border-outline-variant p-md rounded-xl shadow-sm">
                 <p className="font-label-md text-on-surface-variant font-bold mb-xs">Average Billable Rate</p>
-                <h3 className="font-headline-xl text-headline-xl text-primary font-bold">$450.00/hr</h3>
-                <p className="text-xs text-on-surface-variant mt-xs">Standardized across all associates</p>
+                <h3 className="font-headline-xl text-headline-xl text-primary font-bold">${avgBillableRate.toFixed(2)}/hr</h3>
+                <p className="text-xs text-on-surface-variant mt-xs">Weighted average across {timeLogData.length} logged entries</p>
               </div>
               <div className="bg-surface border border-outline-variant p-md rounded-xl shadow-sm">
                 <p className="font-label-md text-on-surface-variant font-bold mb-xs">Active Billing Matters</p>

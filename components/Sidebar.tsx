@@ -64,13 +64,14 @@ export default function Sidebar() {
       { href: '/drafting/clauses', icon: 'menu_book', label: 'Clause Library' },
     ]},
     { href: '/due-diligence', icon: 'gpp_good', label: 'Due Diligence' },
-    { href: '/court/board', icon: 'gavel', label: 'Court Intelligence', sub: [
-      { href: '/court/board', icon: 'dashboard', label: "Today's Board" },
-      { href: '/court/search', icon: 'search', label: 'Case Search' },
-      { href: '/court/tracking', icon: 'star', label: 'My Tracked Cases' },
-      { href: '/court/analytics', icon: 'bar_chart', label: 'Analytics' },
-      { href: '/court/settings', icon: 'settings', label: 'Settings' }
-    ]},
+    // Hidden Court Intelligence section (unhide when requested):
+    // { href: '/court/board', icon: 'gavel', label: 'Court Intelligence', sub: [
+    //   { href: '/court/board', icon: 'dashboard', label: "Today's Board" },
+    //   { href: '/court/search', icon: 'search', label: 'Case Search' },
+    //   { href: '/court/tracking', icon: 'star', label: 'My Tracked Cases' },
+    //   { href: '/court/analytics', icon: 'bar_chart', label: 'Analytics' },
+    //   { href: '/court/settings', icon: 'settings', label: 'Settings' }
+    // ]},
   ];
 
   const associateLinks: NavLink[] = [
@@ -86,12 +87,13 @@ export default function Sidebar() {
       { href: '/drafting/clauses', icon: 'menu_book', label: 'Clause Library' },
     ]},
     { href: '/due-diligence', icon: 'gpp_good', label: 'Due Diligence' },
-    { href: '/court/board', icon: 'gavel', label: 'Court Intelligence', sub: [
-      { href: '/court/board', icon: 'dashboard', label: "Today's Board" },
-      { href: '/court/search', icon: 'search', label: 'Case Search' },
-      { href: '/court/tracking', icon: 'star', label: 'My Tracked Cases' },
-      { href: '/court/analytics', icon: 'bar_chart', label: 'Analytics' }
-    ]},
+    // Hidden Court Intelligence section (unhide when requested):
+    // { href: '/court/board', icon: 'gavel', label: 'Court Intelligence', sub: [
+    //   { href: '/court/board', icon: 'dashboard', label: "Today's Board" },
+    //   { href: '/court/search', icon: 'search', label: 'Case Search' },
+    //   { href: '/court/tracking', icon: 'star', label: 'My Tracked Cases' },
+    //   { href: '/court/analytics', icon: 'bar_chart', label: 'Analytics' }
+    // ]},
   ];
 
   const links = role === 'ADMIN' ? adminLinks : associateLinks;

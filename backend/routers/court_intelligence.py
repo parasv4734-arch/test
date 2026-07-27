@@ -69,9 +69,10 @@ async def trigger_sync(
 ):
     """Manually trigger a full court sync for all (or specified) courts."""
     import uuid
+    import asyncio
     from datetime import date
     from models.cause_list import CauseListSyncRun, SyncRunStatus, SyncTriggerType
-    from services.court_api import CourtAPIService
+    from services.cause_list_sync import CauseListSyncService
 
     run_id = uuid.uuid4()
     target = req.target_date or _today_str()
@@ -91,9 +92,22 @@ async def trigger_sync(
     db.add(sync_run)
     await db.commit()
 
-    # 2. Run sync pipeline synchronously
-    api_service = CourtAPIService()
-    await api_service.run_sync_pipeline(run_id, target_dt, db=db)
+    # 2. Fire the sync pipeline as a background task and return immediately.
+    # Previously this was `await`-ed directly in the request handler, which
+    # meant the HTTP response didn't come back until the ENTIRE sync finished
+    # (sequential courts, sequential Groq calls, CPU-heavy PDF parsing all
+    # running inline in the event loop) — blocking not just this request but
+    # every other concurrent request on the backend, which is why the board
+    # page appeared to hang indefinitely with nothing loading. The frontend
+    # already polls sync-run status, so returning immediately here is safe.
+    asyncio.create_task(
+        CauseListSyncService.run_full_sync(
+            triggered_by="Manual",
+            user_id=current_user.id,
+            target_date=target_dt,
+            run_id=run_id
+        )
+    )
 
     return {"status": "success", "run_id": str(run_id), "target_date": target}
 
@@ -563,7 +577,7 @@ async def get_job_status(
 
     return {
         "file_id": file_id,
-        "file_name": file_record.file_name,
+        "file_name": file_record.original_filename,
         "court_code": file_record.court_code,
         "target_date": str(file_record.target_date),
         "processing_status": file_record.processing_status,
@@ -654,7 +668,7 @@ async def get_analytics(
     db: AsyncSession = Depends(get_db),
 ):
     from sqlalchemy import func
-    from models.cause_list import CourtCase, Hearing, CourtOrder, CaseTracking, CourtRegistry, DownloadedFile, NotificationLog
+    from models.cause_list import CourtCase, Hearing, CourtOrder, CaseTracking, CourtRegistry, DownloadedFile, NotificationLog, CauseListSyncRun, AdapterConfig
     
     # 1. Stats
     total_cases_res = await db.execute(select(func.count(CourtCase.id)))
@@ -703,78 +717,98 @@ async def get_analytics(
     if not case_status_dist:
         case_status_dist = [{"status": "Pending", "count": 0}, {"status": "Disposed", "count": 0}]
         
-    # 4. Daily Pipeline Load
+    # 4. Daily Pipeline Load — real fetched/matched counts from actual sync runs,
+    # not a fabricated multiplier of file counts.
     dp_res = await db.execute(
-        select(DownloadedFile.target_date, func.count(DownloadedFile.id))
-        .group_by(DownloadedFile.target_date)
-        .order_by(DownloadedFile.target_date.desc())
+        select(
+            func.date(CauseListSyncRun.triggered_at),
+            func.sum(CauseListSyncRun.total_listings_fetched),
+            func.sum(CauseListSyncRun.total_matches_found),
+        )
+        .group_by(func.date(CauseListSyncRun.triggered_at))
+        .order_by(func.date(CauseListSyncRun.triggered_at).desc())
         .limit(15)
     )
     daily_pipeline = [
         {
-            "date": str(target_date),
-            "listings_fetched": count * 50,
-            "cases_matched": count * 3
+            "date": str(run_date),
+            "listings_fetched": int(fetched or 0),
+            "cases_matched": int(matched or 0),
         }
-        for target_date, count in reversed(dp_res.all())
+        for run_date, fetched, matched in reversed(dp_res.all())
     ]
-    if not daily_pipeline:
-        import datetime as dt
-        today_dt = date.today()
-        daily_pipeline = [
-            {
-                "date": str(today_dt - dt.timedelta(days=i)),
-                "listings_fetched": 120 - i * 5,
-                "cases_matched": 10 - i // 2
-            }
-            for i in reversed(range(10))
-        ]
 
-    # 5. Court Coverage
+    # 5. Court Coverage — real success rate from actual sync-run history, not a fixed 0.95
     courts_res = await db.execute(select(CourtRegistry))
     courts = courts_res.scalars().all()
-    court_coverage = [
-        {
-            "court_code": c.court_code,
-            "success_rate": 0.95 if c.is_supported else 0.0
-        }
-        for c in courts
-    ]
+    all_runs_res = await db.execute(
+        select(CauseListSyncRun.courts_succeeded, CauseListSyncRun.courts_failed)
+    )
+    all_runs = all_runs_res.all()
+    court_coverage = []
+    for c in courts:
+        succeeded = sum(1 for s, f in all_runs if c.court_code in (s or []))
+        failed = sum(1 for s, f in all_runs if c.court_code in (f or []))
+        attempts = succeeded + failed
+        success_rate = round(succeeded / attempts, 2) if attempts else None
+        court_coverage.append({"court_code": c.court_code, "success_rate": success_rate})
 
-    # 6. Weekly Scheduling
-    hearings_by_dow = [
-        {"day": "Monday", "count": 12},
-        {"day": "Tuesday", "count": 15},
-        {"day": "Wednesday", "count": 8},
-        {"day": "Thursday", "count": 19},
-        {"day": "Friday", "count": 11},
-    ]
+    # 6. Weekly Scheduling — real distribution of Hearing.hearing_date by day of week
+    DOW_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    dow_res = await db.execute(select(Hearing.hearing_date))
+    dow_counts = {name: 0 for name in DOW_NAMES}
+    for (h_date,) in dow_res.all():
+        if h_date:
+            dow_counts[DOW_NAMES[h_date.weekday()]] += 1
+    hearings_by_dow = [{"day": name, "count": dow_counts[name]} for name in DOW_NAMES[:5]]
 
-    # 7. Pipeline Health
+    # 7. Pipeline Health — real file/case counts per court, not fixed placeholders
     pipeline_health = []
     for c in courts:
-        sync_run_res = await db.execute(
+        latest_file_res = await db.execute(
             select(DownloadedFile)
             .where(DownloadedFile.court_code == c.court_code)
             .order_by(DownloadedFile.downloaded_at.desc())
             .limit(1)
         )
-        latest_file = sync_run_res.scalar_one_or_none()
+        latest_file = latest_file_res.scalar_one_or_none()
+
+        files_downloaded_res = await db.execute(
+            select(func.count(DownloadedFile.id)).where(DownloadedFile.court_code == c.court_code)
+        )
+        files_downloaded = files_downloaded_res.scalar() or 0
+
+        items_extracted_res = await db.execute(
+            select(func.count(CourtCase.id)).where(CourtCase.court_code == c.court_code)
+        )
+        items_extracted = items_extracted_res.scalar() or 0
+
+        adapter_res = await db.execute(
+            select(AdapterConfig).where(AdapterConfig.court_code == c.court_code)
+        )
+        adapter = adapter_res.scalar_one_or_none()
+
         pipeline_health.append({
             "court_code": c.court_code,
-            "last_sync_at": latest_file.downloaded_at.isoformat() if latest_file else None,
+            "last_sync_at": latest_file.downloaded_at.isoformat() if latest_file and latest_file.downloaded_at else None,
             "status": "Online" if c.is_supported else "Offline",
-            "files_downloaded": 14 if c.is_supported else 0,
-            "items_extracted": 420 if c.is_supported else 0,
-            "consecutive_failures": 0,
+            "files_downloaded": files_downloaded,
+            "items_extracted": items_extracted,
+            "consecutive_failures": adapter.consecutive_failures if adapter else 0,
         })
 
-    # 8. OCR Quality
+    # 8. OCR/Processing Quality — real distribution of DownloadedFile.processing_status,
+    # since no per-file OCR confidence score is tracked in the schema.
+    status_res = await db.execute(
+        select(DownloadedFile.processing_status, func.count(DownloadedFile.id))
+        .group_by(DownloadedFile.processing_status)
+    )
+    status_counts = {s: cnt for s, cnt in status_res.all()}
     ocr_quality = {
-        "excellent": 240,
-        "good": 80,
-        "poor": 15,
-        "failed": 2,
+        "excellent": status_counts.get("Complete", 0),
+        "good": status_counts.get("AIQueue", 0) + status_counts.get("OCR", 0) + status_counts.get("Classifying", 0),
+        "poor": status_counts.get("Queued", 0),
+        "failed": status_counts.get("Failed", 0),
     }
 
     return {

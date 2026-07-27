@@ -22,7 +22,7 @@ from services.notifications import NotificationService
 
 logger = logging.getLogger("lexdocx.services.contract_management")
 groq_client = AsyncGroq(api_key=GROQ_API_KEY)
-LLM_MODEL = "llama-3.3-70b-versatile"
+LLM_MODEL = "openai/gpt-oss-120b"
 
 def parse_json_from_llm(raw_text: str) -> Dict[str, Any]:
     """Helper to extract and parse JSON from LLM response."""

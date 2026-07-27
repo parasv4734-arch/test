@@ -1,4 +1,7 @@
-import fitz
+try:
+    import fitz  # PyMuPDF
+except ImportError:
+    fitz = None
 import logging
 
 logger = logging.getLogger("lexdocx.pipeline.pdf_detector")
@@ -9,6 +12,9 @@ class PDFTypeDetector:
         """
         Classifies a PDF file as Searchable, Scanned, or Mixed based on page word counts.
         """
+        if fitz is None:
+            logger.warning("PyMuPDF (fitz) not available. Returning 'Searchable' as default PDF type.")
+            return "Searchable"
         try:
             doc = fitz.open(file_path)
             total_pages = len(doc)

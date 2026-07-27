@@ -9,6 +9,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy import Text as _Text
 
 from models.clm import Base, User, Matter
 
@@ -373,7 +374,12 @@ class SearchIndex(Base):
     index_type: Mapped[str] = mapped_column(String(50))  # Case, Hearing, Order, CauseList
     court_code: Mapped[str] = mapped_column(String(50))
     full_text: Mapped[str] = mapped_column(Text)
-    search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
+    # TSVECTOR is Postgres-only. This app runs on SQLite in dev (see .env DATABASE_URL),
+    # and the raw TSVECTOR type has no SQLite compiler, so every INSERT/SELECT that touched
+    # this column (e.g. AI-extraction persisting a new case, or full-text search) raised a
+    # CompileError. with_variant() renders it as TEXT on SQLite, matching what migration
+    # 011_court_intelligence.py already does at the schema level.
+    search_vector: Mapped[Any] = mapped_column(TSVECTOR().with_variant(_Text(), "sqlite"), nullable=True)
     metadata_json: Mapped[Dict[str, Any]] = mapped_column(JSON, name="metadata", default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -1408,3 +1408,353 @@ async def resolve_comment_thread(
     
     return {"success": True, "comment_id": str(comment_id), "resolved": True}
 
+
+# ─── 7. INTELLIGENCE ENGINES: run + read endpoints ───
+
+class ChatMessageCreate(BaseModel):
+    query: str
+
+
+async def _load_project_with_access(project_id: uuid.UUID, db: AsyncSession, current_user: User) -> DiligenceProject:
+    proj_stmt = select(DiligenceProject).where(DiligenceProject.id == project_id)
+    proj_res = await db.execute(proj_stmt)
+    project = proj_res.scalar_one_or_none()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    assert_diligence_access(project, current_user)
+    return project
+
+
+@router.post("/{project_id}/run-full-suite", response_model=Dict[str, Any])
+async def run_full_suite(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Fires the full corporate / regulatory / financial / insolvency / risk-scoring
+    suite as a background task and returns immediately — mirrors the existing
+    asyncio.create_task(analyze_document(...)) pattern used by document upload,
+    rather than blocking the request for the full multi-engine run.
+    """
+    await _load_project_with_access(project_id, db, current_user)
+    from services.diligence_ai import run_full_diligence_suite
+
+    asyncio.create_task(run_full_diligence_suite(project_id))
+    return {"status": "Running", "scorecard_id": None, "project_id": str(project_id)}
+
+
+@router.get("/{project_id}/corporate-profile", response_model=Dict[str, Any])
+async def get_corporate_profile(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    await _load_project_with_access(project_id, db, current_user)
+    from models.diligence import CorporateProfile, ShareAllotmentRecord
+
+    profile_res = await db.execute(select(CorporateProfile).where(CorporateProfile.project_id == project_id))
+    profile = profile_res.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="No corporate profile extracted yet. Run the full suite first.")
+
+    allot_res = await db.execute(select(ShareAllotmentRecord).where(ShareAllotmentRecord.project_id == project_id))
+    allotments = allot_res.scalars().all()
+
+    return {
+        "id": str(profile.id),
+        "company_name": profile.company_name,
+        "cin": profile.cin,
+        "pan": profile.pan,
+        "gstin": profile.gstin,
+        "date_of_incorporation": profile.date_of_incorporation.isoformat() if profile.date_of_incorporation else None,
+        "registered_office": profile.registered_office,
+        "company_type": profile.company_type.value if profile.company_type and hasattr(profile.company_type, "value") else profile.company_type,
+        "authorized_capital": float(profile.authorized_capital) if profile.authorized_capital is not None else None,
+        "paid_up_capital": float(profile.paid_up_capital) if profile.paid_up_capital is not None else None,
+        "directors": profile.directors,
+        "shareholders": profile.shareholders,
+        "subsidiaries": profile.subsidiaries,
+        "holding_companies": profile.holding_companies,
+        "auditor": profile.auditor,
+        "extracted_at": profile.extracted_at.isoformat(),
+        "share_allotment_flags": [
+            {
+                "id": str(a.id),
+                "allottee_name": a.allottee_name,
+                "allottee_category": a.allottee_category.value if hasattr(a.allottee_category, "value") else str(a.allottee_category),
+                "flag_type": a.flag_type.value if a.flag_type and hasattr(a.flag_type, "value") else a.flag_type,
+                "flag_reason": a.flag_reason,
+                "shares_allotted": a.shares_allotted,
+                "allotment_date": a.allotment_date.isoformat() if a.allotment_date else None,
+            }
+            for a in allotments
+        ],
+    }
+
+
+@router.get("/{project_id}/regulatory-alerts", response_model=Dict[str, Any])
+async def get_regulatory_alerts(
+    project_id: uuid.UUID,
+    severity: Optional[str] = None,
+    alert_source: Optional[str] = None,
+    entity_type: Optional[str] = None,
+    status: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    await _load_project_with_access(project_id, db, current_user)
+    from models.diligence import RegulatoryAlert
+    from services.regulatory_engine import build_regulatory_summary
+
+    stmt = select(RegulatoryAlert).where(RegulatoryAlert.project_id == project_id)
+    if severity:
+        stmt = stmt.where(RegulatoryAlert.severity == severity)
+    if alert_source:
+        stmt = stmt.where(RegulatoryAlert.alert_source == alert_source)
+    if entity_type:
+        stmt = stmt.where(RegulatoryAlert.entity_type == entity_type)
+    if status:
+        stmt = stmt.where(RegulatoryAlert.status == status)
+
+    res = await db.execute(stmt)
+    alerts = res.scalars().all()
+    summary = await build_regulatory_summary(project_id, db=None)
+
+    return {
+        "alerts": [
+            {
+                "id": str(a.id),
+                "alert_source": a.alert_source.value if hasattr(a.alert_source, "value") else str(a.alert_source),
+                "alert_type": a.alert_type.value if hasattr(a.alert_type, "value") else str(a.alert_type),
+                "entity_name": a.entity_name,
+                "entity_type": a.entity_type.value if hasattr(a.entity_type, "value") else str(a.entity_type),
+                "case_number": a.case_number,
+                "order_date": a.order_date.isoformat() if a.order_date else None,
+                "description": a.description,
+                "penalty_amount": float(a.penalty_amount) if a.penalty_amount is not None else None,
+                "severity": a.severity.value if hasattr(a.severity, "value") else str(a.severity),
+                "status": a.status.value if hasattr(a.status, "value") else str(a.status),
+                "verified": a.verified,
+                "source_url": a.source_url,
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in alerts
+        ],
+        "summary": summary,
+    }
+
+
+@router.get("/{project_id}/insolvency", response_model=Dict[str, Any])
+async def get_insolvency_data(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    await _load_project_with_access(project_id, db, current_user)
+    from models.diligence import InsolvencyAnalysis, AvoidanceTransaction
+
+    analysis_res = await db.execute(select(InsolvencyAnalysis).where(InsolvencyAnalysis.project_id == project_id))
+    analysis = analysis_res.scalar_one_or_none()
+    if not analysis:
+        raise HTTPException(status_code=404, detail="No insolvency analysis for this project. It may not contain CIRP-related documents.")
+
+    tx_res = await db.execute(select(AvoidanceTransaction).where(AvoidanceTransaction.project_id == project_id))
+    transactions = tx_res.scalars().all()
+
+    return {
+        "analysis": {
+            "id": str(analysis.id),
+            "corporate_debtor_name": analysis.corporate_debtor_name,
+            "cin": analysis.cin,
+            "cirp_commencement_date": analysis.cirp_commencement_date.isoformat() if analysis.cirp_commencement_date else None,
+            "nclt_bench": analysis.nclt_bench,
+            "cp_number": analysis.cp_number,
+            "resolution_professional": analysis.resolution_professional,
+            "rp_registration_number": analysis.rp_registration_number,
+            "total_claims_admitted": float(analysis.total_claims_admitted) if analysis.total_claims_admitted is not None else None,
+            "financial_creditors": analysis.financial_creditors,
+            "operational_creditors": analysis.operational_creditors,
+            "related_party_creditors": analysis.related_party_creditors,
+            "total_assets": float(analysis.total_assets) if analysis.total_assets is not None else None,
+            "total_liabilities": float(analysis.total_liabilities) if analysis.total_liabilities is not None else None,
+            "resolution_plan_status": analysis.resolution_plan_status.value if analysis.resolution_plan_status and hasattr(analysis.resolution_plan_status, "value") else analysis.resolution_plan_status,
+        },
+        "avoidance_transactions": [
+            {
+                "id": str(t.id),
+                "transaction_type": t.transaction_type.value if hasattr(t.transaction_type, "value") else str(t.transaction_type),
+                "ibc_section": t.ibc_section.value if hasattr(t.ibc_section, "value") else str(t.ibc_section),
+                "transaction_date": t.transaction_date.isoformat(),
+                "amount": float(t.amount),
+                "counterparty_name": t.counterparty_name,
+                "counterparty_relationship": t.counterparty_relationship.value if hasattr(t.counterparty_relationship, "value") else str(t.counterparty_relationship),
+                "days_before_cirp": t.days_before_cirp,
+                "within_lookback_window": t.within_lookback_window,
+                "description": t.description,
+                "risk_level": t.risk_level.value if hasattr(t.risk_level, "value") else str(t.risk_level),
+                "legal_basis": t.legal_basis,
+            }
+            for t in transactions
+        ],
+    }
+
+
+@router.get("/{project_id}/financial-risk", response_model=Dict[str, Any])
+async def get_financial_risk(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    await _load_project_with_access(project_id, db, current_user)
+    from models.diligence import FinancialRiskProfile
+
+    res = await db.execute(select(FinancialRiskProfile).where(FinancialRiskProfile.project_id == project_id))
+    profile = res.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="No financial risk profile extracted yet. Run the full suite first.")
+
+    return {
+        "id": str(profile.id),
+        "analysis_period_from": profile.analysis_period_from.isoformat() if profile.analysis_period_from else None,
+        "analysis_period_to": profile.analysis_period_to.isoformat() if profile.analysis_period_to else None,
+        "revenue_data": profile.revenue_data,
+        "ebitda_data": profile.ebitda_data,
+        "pat_data": profile.pat_data,
+        "total_debt": profile.total_debt,
+        "total_assets": profile.total_assets,
+        "current_assets": profile.current_assets,
+        "current_liabilities": profile.current_liabilities,
+        "contingent_liabilities": profile.contingent_liabilities,
+        "related_party_transactions": profile.related_party_transactions,
+        "debt_to_equity": profile.debt_to_equity,
+        "current_ratio": profile.current_ratio,
+        "revenue_cagr": profile.revenue_cagr,
+        "ebitda_margin_avg": profile.ebitda_margin_avg,
+        "red_flags": profile.red_flags,
+        "financial_risk_score": profile.financial_risk_score,
+        "extracted_at": profile.extracted_at.isoformat(),
+    }
+
+
+@router.get("/{project_id}/scorecard", response_model=Dict[str, Any])
+async def get_scorecard(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    await _load_project_with_access(project_id, db, current_user)
+    from models.diligence import RiskScoreCard
+
+    res = await db.execute(select(RiskScoreCard).where(RiskScoreCard.project_id == project_id))
+    card = res.scalar_one_or_none()
+    if not card:
+        raise HTTPException(status_code=404, detail="No scorecard computed yet. Run the full suite first.")
+
+    return {
+        "id": str(card.id),
+        "contract_risk_score": card.contract_risk_score,
+        "regulatory_risk_score": card.regulatory_risk_score,
+        "financial_risk_score": card.financial_risk_score,
+        "corporate_risk_score": card.corporate_risk_score,
+        "overall_risk_score": card.overall_risk_score,
+        "risk_classification": card.risk_classification.value if hasattr(card.risk_classification, "value") else str(card.risk_classification),
+        "legal_impact_score": card.legal_impact_score,
+        "financial_impact_score": card.financial_impact_score,
+        "operational_impact_score": card.operational_impact_score,
+        "critical_count": card.critical_count,
+        "high_count": card.high_count,
+        "medium_count": card.medium_count,
+        "low_count": card.low_count,
+        "overall_confidence": card.overall_confidence,
+        "data_completeness": card.data_completeness,
+        "computed_at": card.computed_at.isoformat(),
+        "computation_notes": card.computation_notes,
+    }
+
+
+@router.post("/{project_id}/chat", response_model=Dict[str, Any])
+async def create_diligence_chat(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Creates a new RAG chat conversation scoped to this project."""
+    await _load_project_with_access(project_id, db, current_user)
+    from models.diligence import ChatConversation
+
+    conversation = ChatConversation(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        created_by=current_user.id,
+        created_at=datetime.utcnow(),
+        updated_at=datetime.utcnow(),
+    )
+    db.add(conversation)
+    await db.commit()
+    return {"conversation_id": str(conversation.id), "project_id": str(project_id)}
+
+
+@router.post("/chat/{conversation_id}/message")
+async def send_diligence_chat_message(
+    conversation_id: uuid.UUID,
+    payload: ChatMessageCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    SSE stream: retrieves relevant document chunks, streams the Groq response,
+    and yields token / sources / done events. Mirrors the SSE pattern used by
+    /research/sessions/{id}/message in legal_research.py.
+    """
+    from fastapi.responses import StreamingResponse
+    from models.diligence import ChatConversation
+    from services.rag_engine import chat as rag_chat
+
+    conv_res = await db.execute(select(ChatConversation).where(ChatConversation.id == conversation_id))
+    conversation = conv_res.scalar_one_or_none()
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    await _load_project_with_access(conversation.project_id, db, current_user)
+
+    async def event_generator():
+        async for chunk in rag_chat(conversation_id, payload.query, current_user, db=None):
+            yield chunk
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.get("/chat/{conversation_id}/history", response_model=Dict[str, Any])
+async def get_diligence_chat_history(
+    conversation_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    from models.diligence import ChatConversation, ChatMessage
+
+    conv_res = await db.execute(select(ChatConversation).where(ChatConversation.id == conversation_id))
+    conversation = conv_res.scalar_one_or_none()
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    await _load_project_with_access(conversation.project_id, db, current_user)
+
+    msg_res = await db.execute(
+        select(ChatMessage).where(ChatMessage.conversation_id == conversation_id).order_by(ChatMessage.sequence_number)
+    )
+    messages = msg_res.scalars().all()
+
+    return {
+        "conversation_id": str(conversation_id),
+        "messages": [
+            {
+                "id": str(m.id),
+                "role": m.role.value if hasattr(m.role, "value") else str(m.role),
+                "content": m.content,
+                "retrieved_chunks": m.retrieved_chunks,
+                "sequence_number": m.sequence_number,
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in messages
+        ],
+    }
+

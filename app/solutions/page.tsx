@@ -6,6 +6,7 @@ import MarketingNavbar from "@/components/MarketingNavbar";
 import MarketingFooter from "@/components/MarketingFooter";
 
 export default function SolutionsPage() {
+  const [imgError, setImgError] = useState(false);
   const [activeWorkflow, setActiveWorkflow] = useState<"litigation" | "corporate" | "ip">("litigation");
 
   const workflowDetails = {
@@ -66,12 +67,21 @@ export default function SolutionsPage() {
             </div>
           </div>
           
-          <div className="relative h-[450px] rounded-xl overflow-hidden shadow-lg border border-[#c5c6cf]">
-            <img
-              alt="Legal workspace"
-              className="w-full h-full object-cover"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDr3SIBYTJqJ-giidtaPGbOI3avBGiT2g7qiDGRgvilRPsz2_IhskdqbTIVBRtGetKzTF1YmoijPln8cmX8D2JHInZ99i_zuEUDFho94ry6lcJmTwazHqJIPDMrauyYTHQmSZk5mCRp6YayEMKsBKY1adI0P9HDIQaeQ0P7uPUfZxaj5erKVmoxE5W7fEP4pi6fL2mM1cj89HeaTHRlekI2WNxhMZBX2T5ZH2ay-EL81bM2hBYaHbbaJyJ4-NfAtKm-Brqe9aq37dVi"
-            />
+          <div className="relative h-[450px] rounded-xl overflow-hidden shadow-lg border border-[#c5c6cf] bg-[#031635]">
+            {!imgError ? (
+              <img
+                alt="Legal workspace"
+                className="w-full h-full object-cover"
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuDr3SIBYTJqJ-giidtaPGbOI3avBGiT2g7qiDGRgvilRPsz2_IhskdqbTIVBRtGetKzTF1YmoijPln8cmX8D2JHInZ99i_zuEUDFho94ry6lcJmTwazHqJIPDMrauyYTHQmSZk5mCRp6YayEMKsBKY1adI0P9HDIQaeQ0P7uPUfZxaj5erKVmoxE5W7fEP4pi6fL2mM1cj89HeaTHRlekI2WNxhMZBX2T5ZH2ay-EL81bM2hBYaHbbaJyJ4-NfAtKm-Brqe9aq37dVi"
+                onError={() => setImgError(true)}
+              />
+            ) : (
+              <div className="w-full h-full p-8 flex flex-col justify-center items-center text-center text-white bg-gradient-to-br from-[#031635] via-[#1a2b4b] to-[#031635]">
+                <span className="material-symbols-outlined text-5xl mb-4 text-[#bd8a12]">gavel</span>
+                <h3 className="text-2xl font-bold mb-2">Practice Architecture Engine</h3>
+                <p className="text-sm text-[#8293b8] max-w-md">Litigation • Corporate M&amp;A • IP Renewal Watch • Regulatory Compliance</p>
+              </div>
+            )}
             <div className="absolute inset-0 bg-gradient-to-tr from-[#031635]/20 to-transparent"></div>
           </div>
           

@@ -156,7 +156,7 @@ class ContractAIService:
             review_json=response_dict,
             overall_risk=RiskLevel(overall_risk_val),
             reviewed_at=datetime.utcnow(),
-            model_version="Llama-3.3-70b-versatile + Supervisor (Chunked)"
+            model_version="openai/gpt-oss-120b + Supervisor (Chunked)"
         )
         db.add(ai_review)
         await db.commit()
@@ -244,7 +244,7 @@ class ContractAIService:
             review_json=response_dict,
             overall_risk=RiskLevel(overall_risk_val),
             reviewed_at=datetime.utcnow(),
-            model_version="Llama-3.3-70b-versatile + Supervisor"
+            model_version="openai/gpt-oss-120b + Supervisor"
         )
         db.add(ai_review)
         await db.commit()
@@ -318,7 +318,7 @@ class ContractAIService:
         self, markdown_text: str
     ) -> Dict[str, Any]:
         """
-        Calls Llama-3 (Groq) to identify all specific variables/values in the uploaded draft
+        Calls GPT-OSS-120B (Groq) to identify all specific variables/values in the uploaded draft
         and replace them with double curly brace placeholders {{variable_name}}.
         """
         client = AsyncGroq(api_key=GROQ_API_KEY)

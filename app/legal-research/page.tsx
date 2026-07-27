@@ -975,7 +975,7 @@ export default function LegalResearchPage() {
             <span className="font-bold text-[#031635] text-lg">Legal Research Engine</span>
           </div>
           <span className="bg-[#031635]/10 text-[#031635] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-            LEXIS AI · Llama 3.3 70B
+            LEXIS AI · GPT-OSS 120B
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -1125,6 +1125,30 @@ export default function LegalResearchPage() {
           {activePanel === "knowledge" && (
             <div className="flex-1 flex flex-col overflow-hidden">
               <div className="p-3 border-b border-[#e4e2e5] bg-white space-y-2">
+                {/* KB Sub-view tabs */}
+                <div className="flex gap-1 border border-[#e4e2e5] rounded-xl p-1 bg-[#f5f3f6]">
+                  <button
+                    onClick={() => setKbSubView("repository")}
+                    className={`flex-1 py-1.5 text-[10px] font-bold rounded-lg transition-all border-none cursor-pointer ${
+                      kbSubView === "repository"
+                        ? "bg-white text-[#031635] shadow-sm"
+                        : "bg-transparent text-[#75777f] hover:text-[#031635]"
+                    }`}
+                  >
+                    Repository
+                  </button>
+                  <button
+                    onClick={() => { setKbSubView("outputs"); fetchOutputsForKb(); }}
+                    className={`flex-1 py-1.5 text-[10px] font-bold rounded-lg transition-all border-none cursor-pointer ${
+                      kbSubView === "outputs"
+                        ? "bg-white text-[#031635] shadow-sm"
+                        : "bg-transparent text-[#75777f] hover:text-[#031635]"
+                    }`}
+                  >
+                    Research Outputs
+                  </button>
+                </div>
+                {kbSubView === "repository" && (
                 <button
                   onClick={() => setShowManualKbDialog(true)}
                   className="w-full py-2 px-3 bg-[#031635] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#1a2b4b] transition-colors cursor-pointer border-none shadow-sm"
@@ -1132,9 +1156,11 @@ export default function LegalResearchPage() {
                   <span className="material-symbols-outlined text-[16px]">add_circle</span>
                   Add / Upload to KB
                 </button>
+                )}
               </div>
 
               {/* Repository Folder Structure */}
+              {kbSubView === "repository" && (
               <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-2">
                 {[
                   { id: "Precedents", label: "Precedents (Case Law)", icon: "gavel", color: "text-[#bd8a12]", type: "CaseLaw", filter: (e: any) => e.entry_type === "CaseLaw" || e.entry_type === "Judgment" },
@@ -1142,7 +1168,7 @@ export default function LegalResearchPage() {
                   { id: "Regulations", label: "Regulations & Rules", icon: "policy", color: "text-emerald-600", type: "Circular", filter: (e: any) => e.entry_type === "Circular" || e.entry_type === "Notification" || e.entry_type === "Regulation" },
                   { id: "Commentary", label: "Commentary & Articles", icon: "article", color: "text-indigo-600", type: "LegalPrinciple", filter: (e: any) => e.entry_type === "LegalPrinciple" || e.entry_type === "Commentary" },
                   { id: "Constitutional", label: "Constitutional Provisions", icon: "account_balance", color: "text-amber-600", type: "LegalPrinciple", filter: (e: any) => e.entry_type === "Constitutional" },
-                  { id: "Sessions", label: "Uploaded Sessions", icon: "forum", color: "text-purple-600", type: "CaseLaw", filter: (e: any) => e.source === "AIExtracted" || e.sub_topic?.toLowerCase().includes("session") || e.title?.toLowerCase().includes("session") || (Array.isArray(e.tags) && (e.tags.includes("session") || e.tags.includes("uploaded-session"))) },
+                  { id: "Sessions", label: "Uploaded Sessions", icon: "forum", color: "text-purple-600", type: "CaseLaw", filter: (e: any) => e.source === "AIExtracted" && (Array.isArray(e.tags) && (e.tags.includes("session") || e.tags.includes("uploaded-session"))) },
                   { id: "Others", label: "Others & Misc", icon: "folder", color: "text-slate-500", type: "CaseLaw", filter: (e: any) => !["CaseLaw", "Statute", "Circular", "Notification", "Regulation", "LegalPrinciple", "Judgment", "Constitutional", "Commentary"].includes(e.entry_type) }
                 ].map((folder) => {
                   const folderEntries = kbEntries.filter(folder.filter);
@@ -1313,6 +1339,53 @@ export default function LegalResearchPage() {
                   );
                 })}
               </div>
+              )}
+
+              {/* Research Outputs sub-view */}
+              {kbSubView === "outputs" && (
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3">
+                  {outputsKbLoading ? (
+                    <div className="flex items-center justify-center py-12 text-[#75777f] text-sm">
+                      <span className="material-symbols-outlined animate-spin mr-2">progress_activity</span>Loading outputs…
+                    </div>
+                  ) : outputsForKb.length === 0 ? (
+                    <div className="text-center py-10 px-4">
+                      <span className="material-symbols-outlined text-[40px] text-[#c5c6cf] mb-2 block">description</span>
+                      <p className="text-xs text-[#75777f]">No compiled research outputs yet.<br/>Compile a session to see outputs here.</p>
+                    </div>
+                  ) : (
+                    outputsForKb.map((output: any) => (
+                      <div key={output.id} className="p-3 bg-white border border-[#e4e2e5] rounded-xl shadow-2xs hover:border-[#031635]/30 transition-all">
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#031635] truncate">{output.title || `Output ${output.id?.slice(0, 8)}`}</p>
+                            <p className="text-[10px] text-[#75777f] mt-0.5">{output.output_type} · {new Date(output.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+                          </div>
+                          <span className="material-symbols-outlined text-[20px] text-[#bd8a12] shrink-0">description</span>
+                        </div>
+                        {output.markdown_content && (
+                          <p className="text-[10px] text-[#44474e] line-clamp-3 bg-[#f5f3f6] p-2 rounded-lg">
+                            {output.markdown_content.replace(/[#*_\[\]()]/g, "").slice(0, 200)}…
+                          </p>
+                        )}
+                        <button
+                          onClick={() => handleExtractOutputToKb(output.id)}
+                          disabled={extractingOutputId === output.id || output.kb_extracted}
+                          className="mt-2 w-full flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#031635]/5 hover:bg-[#031635]/10 text-[#031635] text-[10px] font-bold border border-dashed border-[#031635]/30 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {extractingOutputId === output.id ? (
+                            <><span className="material-symbols-outlined text-[12px] animate-spin">progress_activity</span> Extracting…</>
+                          ) : output.kb_extracted ? (
+                            <><span className="material-symbols-outlined text-[12px] text-emerald-600">check_circle</span> Already in KB</>
+                          ) : (
+                            <><span className="material-symbols-outlined text-[12px]">auto_awesome</span> Extract to KB</>
+                          )}
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           )}
         </aside>
@@ -1369,9 +1442,20 @@ export default function LegalResearchPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-[#031635] text-sm truncate">{selectedSession.title}</p>
-                      <p className="text-[10px] text-[#75777f]">
-                        {selectedSession.research_type} · {selectedSession.jurisdiction.replace(/([A-Z])/g, " $1").trim()}
-                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] bg-[#031635]/10 text-[#031635] px-1.5 py-0.5 rounded font-semibold">
+                          {RESEARCH_TYPES.find(r => r.value === selectedSession.research_type)?.label || selectedSession.research_type}
+                        </span>
+                        <span className="text-[10px] text-[#75777f]">
+                          {selectedSession.jurisdiction.replace(/([A-Z])/g, " $1").trim()}
+                        </span>
+                        {selectedDocId && uploadedDocs.find(d => d.id === selectedDocId) && (
+                          <span className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded font-semibold flex items-center gap-0.5">
+                            <span className="material-symbols-outlined text-[11px]">description</span>
+                            {uploadedDocs.find(d => d.id === selectedDocId)?.original_filename?.slice(0, 20)}{(uploadedDocs.find(d => d.id === selectedDocId)?.original_filename?.length || 0) > 20 ? "…" : ""}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -1414,11 +1498,13 @@ export default function LegalResearchPage() {
                     messages.map((msg) => {
                       if (msg.role === "System") return null;
                       const isUser = msg.role === "User";
+                      const hasSourceTags = !isUser && msg.content && msg.content.includes("[SOURCE:");
+                      const isCurrentlyStreaming = isStreaming && !isUser && msg.content === "";
                       return (
                         <div key={msg.id} className={`flex ${isUser ? "justify-end" : "justify-start"} gap-3`}>
                           {!isUser && (
                             <div className="w-8 h-8 rounded-lg bg-[#031635] flex items-center justify-center shrink-0 mt-1">
-                              <span className="material-symbols-outlined text-[16px] text-[#bd8a12]">psychology</span>
+                              <span className={`material-symbols-outlined text-[16px] text-[#bd8a12] ${isCurrentlyStreaming ? "animate-pulse" : ""}`}>psychology</span>
                             </div>
                           )}
                           <div
@@ -1430,19 +1516,34 @@ export default function LegalResearchPage() {
                           >
                             {isUser ? (
                               <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                            ) : isCurrentlyStreaming ? (
+                              <div className="flex items-center gap-1.5 py-1">
+                                <span className="w-2 h-2 bg-[#031635] rounded-full animate-bounce" />
+                                <span className="w-2 h-2 bg-[#031635] rounded-full animate-bounce [animation-delay:0.15s]" />
+                                <span className="w-2 h-2 bg-[#031635] rounded-full animate-bounce [animation-delay:0.3s]" />
+                                <span className="text-xs text-[#75777f] ml-1 font-mono">Researching…</span>
+                              </div>
                             ) : (
-                              <div
-                                onClick={handleNavigateToSource}
-                                className="text-sm leading-relaxed prose prose-sm max-w-none cursor-default"
-                                dangerouslySetInnerHTML={{ __html: `<p class="mb-2 text-sm leading-relaxed">${renderMarkdown(msg.content || streamBuffer)}</p>` }}
-                              />
+                              <>
+                                <div
+                                  onClick={handleNavigateToSource}
+                                  className="text-sm leading-relaxed prose prose-sm max-w-none cursor-default"
+                                  dangerouslySetInnerHTML={{ __html: `<p class="mb-2 text-sm leading-relaxed">${renderMarkdown(msg.content || streamBuffer)}</p>` }}
+                                />
+                                {hasSourceTags && (
+                                  <div className="mt-2 flex items-center gap-1 text-[10px] text-[#75777f] border-t border-[#f5f3f6] pt-1">
+                                    <span className="material-symbols-outlined text-[12px] text-[#bd8a12]">info</span>
+                                    <span>Click highlighted source tags above to navigate to source</span>
+                                  </div>
+                                )}
+                              </>
                             )}
                             <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-slate-100/50">
                               <p className={`text-[10px] ${isUser ? "text-white/50" : "text-[#75777f]"}`}>
                                 {isUser ? "You" : "LEXIS AI"} ·{" "}
                                 {new Date(msg.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                               </p>
-                              {!isUser && (
+                              {!isUser && msg.content && (
                                 <div className="flex items-center gap-1.5">
                                   <button
                                     onClick={() => {
@@ -1517,8 +1618,10 @@ export default function LegalResearchPage() {
 
                 {/* Input bar */}
                 <div className="bg-white border-t border-[#e4e2e5] p-3">
-                  {/* Message type selector */}
-                  <div className="flex gap-1.5 mb-2 overflow-x-auto pb-1 hide-scrollbar">
+                  {/* Research Mode selector label */}
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-[10px] font-bold text-[#75777f] uppercase tracking-wider shrink-0">Response Mode:</span>
+                    <div className="flex gap-1.5 overflow-x-auto pb-0.5 hide-scrollbar">
                     {MESSAGE_TYPES.map((mt) => (
                       <button
                         key={mt.value}
@@ -1532,6 +1635,7 @@ export default function LegalResearchPage() {
                         {mt.label}
                       </button>
                     ))}
+                    </div>
                   </div>
 
                   <div className="flex gap-2 items-end">
